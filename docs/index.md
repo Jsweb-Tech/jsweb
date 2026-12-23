@@ -51,7 +51,8 @@ uvicorn main:app --reload
 ```
 
 That one typed signature gives you parsing, `422` validation errors, and an OpenAPI
-schema. Add `setup_openapi_docs(app)` (see [Getting started](getting-started.md)) for
+schema, served automatically at `/docs`, `/redoc` and `/openapi.json`
+(see [Getting started](getting-started.md)) for
 interactive docs at `/docs` and `/redoc`.
 
 ## Why JsWeb?

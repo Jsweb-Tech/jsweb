@@ -44,7 +44,6 @@ Create `main.py`:
 from pydantic import BaseModel
 
 from jsweb import JsWebApp
-from jsweb.docs import setup_openapi_docs
 
 app = JsWebApp(title="My API", version="1.0.0")
 
@@ -67,10 +66,8 @@ async def get_user(uid: int, q: str = "x"):
 @app.post("/items", status_code=201, csrf_exempt=True)
 async def create_item(item: Item):
     return item
-
-
-setup_openapi_docs(app, title="My API", version="1.0.0")
 ```
+
 
 Run it with uvicorn (installed as a JsWeb dependency):
 
@@ -102,9 +99,13 @@ curl -X POST http://127.0.0.1:8000/items \
     carrying an `Authorization` header are exempt automatically. Browser form routes
     should keep CSRF on. Details: [Security](security.md#csrf-protection).
 
-!!! note "Call `setup_openapi_docs` last"
-    Register all routes/blueprints first, then call `setup_openapi_docs(app)` once, so
-    the generated schema includes everything.
+!!! note "Docs are automatic"
+    `/docs`, `/redoc` and `/openapi.json` are served with no setup call, and the
+    schema is generated lazily on first access and cached until routes change —
+    normal requests never pay for it. Customise via the constructor
+    (`JsWebApp(title=..., version=..., docs_url=..., redoc_url=...,
+    openapi_url=...)`), and disable docs in production by setting those URLs
+    to `None`.
 
 ## Your first full-stack project
 

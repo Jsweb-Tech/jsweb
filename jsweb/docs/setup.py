@@ -11,10 +11,7 @@ from .introspection import introspect_app_routes
 from .registry import openapi_registry
 from .schema_builder import OpenAPISchemaBuilder
 from .ui_handlers import (
-    rapidoc_handler,
-    redoc_handler,
     set_builder,
-    swagger_ui_handler,
 )
 
 
@@ -93,9 +90,16 @@ def setup_openapi_docs(
     **kwargs,
 ):
     """
-    One-line setup for OpenAPI documentation.
+    Customise OpenAPI documentation (optional — docs are automatic).
 
-    This function must be called AFTER all blueprints are registered.
+    Since 2.1, ``JsWebApp()`` serves ``/docs``, ``/redoc`` and
+    ``/openapi.json`` with no setup call, and the schema is generated
+    lazily and cached until routes change. This function remains for
+    backwards compatibility and for apps that want the legacy
+    decorator-registry metadata merged into the spec: calling it
+    overrides title/version/description/URLs, enables that merge, and
+    is idempotent (no duplicate routes, safe to call more than once,
+    before or after registering routes/blueprints).
 
     Args:
         app: JsWebApp instance
@@ -107,96 +111,31 @@ def setup_openapi_docs(
         rapidoc_url: URL for RapiDoc UI (None to disable)
         openapi_url: URL for OpenAPI JSON spec (None to disable)
         security_schemes: Security schemes dict
-        **kwargs: Additional OpenAPI configuration
-
-    Example:
-        from jsweb import JsWebApp
-        from jsweb.docs import setup_openapi_docs
-
-        app = JsWebApp(__name__)
-
-        # Register blueprints
-        app.register_blueprint(api_bp)
-        app.register_blueprint(admin_bp)
-
-        # Setup docs (MUST be after blueprint registration!)
-        setup_openapi_docs(
-            app,
-            title="My API",
-            version="1.0.0",
-            description="My awesome API built with jsweb",
-            security_schemes={
-                "bearer_auth": {
-                    "type": "http",
-                    "scheme": "bearer",
-                    "bearerFormat": "JWT"
-                }
-            }
-        )
-
-        if __name__ == "__main__":
-            app.run(port=8000)
+        **kwargs: Additional OpenAPI configuration (contact, license, ...)
     """
-    # Configure OpenAPI schema builder
+    # Configure the legacy schema builder (merged into the served spec).
     configure_openapi(title=title, version=version, description=description, **kwargs)
 
-    # Register security schemes if provided
     if security_schemes:
         for name, scheme in security_schemes.items():
             openapi_registry.add_security_scheme(name, scheme)
 
-    # Introspect routes and complete metadata
+    # Complete legacy metadata for decorated routes.
     introspect_app_routes(app)
 
-    # Register documentation routes. The served spec merges the legacy
-    # decorator registry with the signature-driven spec from compiled
-    # handler plans (typed routes win per path+method).
-    if openapi_url:
-
-        async def _merged_openapi_handler(
-            req, _app=app, _title=title, _version=version, _description=description
-        ):
-            from jsweb.core.response import JSONResponse
-
-            from .openapi import build_openapi
-            from .ui_handlers import get_builder
-
-            legacy = get_builder().build()
-            signature = build_openapi(
-                _app, title=_title, version=_version, description=_description
-            )
-            paths = dict(legacy.get("paths", {}))
-            for path, item in signature["paths"].items():
-                merged = dict(paths.get(path, {}))
-                merged.update(item)
-                paths[path] = merged
-            spec = dict(signature)
-            spec["paths"] = paths
-            components = dict(legacy.get("components", {}))
-            for key, value in signature.get("components", {}).items():
-                merged_c = dict(components.get(key, {}))
-                merged_c.update(value)
-                components[key] = merged_c
-            if components:
-                spec["components"] = components
-            return JSONResponse(spec)
-
-        app.route(openapi_url, methods=["GET"], include_in_schema=False)(
-            _merged_openapi_handler
-        )
-
-    if docs_url:
-        app.route(docs_url, methods=["GET"], include_in_schema=False)(
-            swagger_ui_handler
-        )
-
-    if redoc_url:
-        app.route(redoc_url, methods=["GET"], include_in_schema=False)(redoc_handler)
-
-    if rapidoc_url:
-        app.route(rapidoc_url, methods=["GET"], include_in_schema=False)(
-            rapidoc_handler
-        )
+    # Point the app's automatic docs at these settings and re-register
+    # the (single) set of docs routes; invalidate the cached schema.
+    app.title = title
+    app.version = version
+    app.description = description
+    app.docs_url = docs_url
+    app.redoc_url = redoc_url
+    app.rapidoc_url = rapidoc_url
+    app.openapi_url = openapi_url
+    app._legacy_docs = True
+    app._openapi_cache = None
+    app._docs_html_cache = {}
+    app._register_docs_routes()
 
     # Print documentation URLs (ASCII-safe for Windows terminals)
     print("\n[*] OpenAPI documentation enabled:")

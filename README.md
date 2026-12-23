@@ -95,7 +95,6 @@ Create `main.py`:
 from pydantic import BaseModel
 
 from jsweb import JsWebApp
-from jsweb.docs import setup_openapi_docs
 
 app = JsWebApp(title="My API", version="1.0.0")
 
@@ -118,10 +117,10 @@ async def get_user(uid: int, q: str = "x"):
 @app.post("/items", status_code=201, csrf_exempt=True)
 async def create_item(item: Item):
     return item
-
-
-setup_openapi_docs(app, title="My API", version="1.0.0")
 ```
+
+Docs are automatic — no setup call. Disable them in production with
+`JsWebApp(docs_url=None, redoc_url=None, openapi_url=None)`.
 
 Run it:
 

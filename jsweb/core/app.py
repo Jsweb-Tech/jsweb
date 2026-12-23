@@ -1,5 +1,6 @@
 import asyncio
 import dataclasses
+import html as _html
 import inspect
 import logging
 import os
@@ -23,6 +24,17 @@ logger = logging.getLogger(__name__)
 
 __all__ = ["JsWebApp"]
 
+# Sentinel distinguishing "not passed" (fall back to config/default) from
+# an explicit None (disable that docs URL).
+_UNSET = object()
+
+_DOCS_ENDPOINTS = {
+    "docs": "jsweb_docs_swagger_ui",
+    "redoc": "jsweb_docs_redoc",
+    "rapidoc": "jsweb_docs_rapidoc",
+    "openapi": "jsweb_docs_openapi_json",
+}
+
 
 class JsWebApp:
     """The main application class for the JsWeb framework.
@@ -43,15 +55,59 @@ class JsWebApp:
         config=None,
         *,
         lifespan=None,
-        title="JsWeb API",
-        version="1.0.0",
+        title=_UNSET,
+        version=_UNSET,
+        description=_UNSET,
+        docs_url=_UNSET,
+        redoc_url=_UNSET,
+        openapi_url=_UNSET,
         dependencies=None,
     ):
+        """Create the app. Interactive docs are automatic, FastAPI-style:
+        ``/docs`` (Swagger UI), ``/redoc`` and ``/openapi.json`` are served
+        with no extra setup call. Pass ``docs_url=None`` / ``redoc_url=None``
+        / ``openapi_url=None`` to disable each one (e.g. in production), or
+        custom paths to move them. ``title``/``version``/``description``
+        feed the OpenAPI ``info`` block (defaults: ``"JsWeb"`` / ``"1.0.0"``
+        / ``""`` — the *API's* version, not the framework's).
+
+        Legacy ``JsWebApp(config)`` apps get the same automatic docs;
+        config keys ``ENABLE_OPENAPI_DOCS`` (False disables all),
+        ``API_TITLE``, ``API_VERSION``, ``API_DESCRIPTION``,
+        ``OPENAPI_DOCS_URL``, ``OPENAPI_REDOC_URL`` and ``OPENAPI_JSON_URL``
+        are honoured when the matching constructor argument is not passed.
+
+        Cost: docs are three ordinary static routes (O(1) dict lookup,
+        no per-request branch) and the schema is built lazily on first
+        docs access, then cached until routes change — normal requests
+        never pay for documentation.
+        """
         self.router = Router()
         self.template_filters = {}
         self.config = config if config is not None else types.SimpleNamespace()
-        self.title = title
-        self.version = version
+        cfg = self.config
+        self.title = self._pick(title, cfg, ("API_TITLE", "OPENAPI_TITLE"), "JsWeb")
+        self.version = self._pick(version, cfg, ("API_VERSION",), "1.0.0")
+        self.description = self._pick(description, cfg, ("API_DESCRIPTION",), "")
+        docs_enabled = getattr(cfg, "ENABLE_OPENAPI_DOCS", True)
+        if getattr(cfg, "DOCS_ENABLED", True) is False:
+            docs_enabled = False
+        self.docs_url = self._pick(
+            docs_url, cfg, ("OPENAPI_DOCS_URL",), "/docs" if docs_enabled else None
+        )
+        self.redoc_url = self._pick(
+            redoc_url, cfg, ("OPENAPI_REDOC_URL",), "/redoc" if docs_enabled else None
+        )
+        self.openapi_url = self._pick(
+            openapi_url,
+            cfg,
+            ("OPENAPI_JSON_URL",),
+            "/openapi.json" if docs_enabled else None,
+        )
+        self.rapidoc_url = None
+        self._legacy_docs = False  # setup_openapi_docs() merge mode
+        self._openapi_cache = None  # (key, spec, body_bytes)
+        self._docs_html_cache = {}
         self.blueprints_with_static_files = []
         self._middleware_stack = None
         self._user_middleware = []  # [(cls, args, kwargs)]
@@ -64,6 +120,16 @@ class JsWebApp:
         self._shutdown_handlers = []
         self._websocket_routes = []  # [(Route, plan)]
         self._init_from_config()
+        self._register_docs_routes()
+
+    @staticmethod
+    def _pick(value, cfg, config_keys, default):
+        if value is not _UNSET:
+            return value
+        for key in config_keys:
+            if hasattr(cfg, key):
+                return getattr(cfg, key)
+        return default
 
     # -- config / init ---------------------------------------------------
     def _init_from_config(self):
@@ -122,35 +188,48 @@ class JsWebApp:
             return None
 
     # -- routing ---------------------------------------------------------
-    def route(self, path, methods=None, endpoint=None, **options):
+    def _route_decorator(self, path, methods, endpoint=None, **options):
+        # A user route for a docs URL wins over the automatic docs route.
+        if methods is None or "GET" in [m.upper() for m in methods]:
+            for kind, url in (
+                ("docs", self.docs_url),
+                ("redoc", self.redoc_url),
+                ("rapidoc", self.rapidoc_url),
+                ("openapi", self.openapi_url),
+            ):
+                if url and path == url:
+                    self.router.remove_route(_DOCS_ENDPOINTS[kind])
         return self.router.route(path, methods, endpoint, **options)
+
+    def route(self, path, methods=None, endpoint=None, **options):
+        return self._route_decorator(path, methods, endpoint, **options)
 
     def _method_route(self, method):
         def decorator(path, **options):
-            return self.router.route(path, [method], **options)
+            return self._route_decorator(path, [method], **options)
 
         return decorator
 
     def get(self, path, **options):
-        return self.router.route(path, ["GET"], **options)
+        return self._route_decorator(path, ["GET"], **options)
 
     def post(self, path, **options):
-        return self.router.route(path, ["POST"], **options)
+        return self._route_decorator(path, ["POST"], **options)
 
     def put(self, path, **options):
-        return self.router.route(path, ["PUT"], **options)
+        return self._route_decorator(path, ["PUT"], **options)
 
     def delete(self, path, **options):
-        return self.router.route(path, ["DELETE"], **options)
+        return self._route_decorator(path, ["DELETE"], **options)
 
     def patch(self, path, **options):
-        return self.router.route(path, ["PATCH"], **options)
+        return self._route_decorator(path, ["PATCH"], **options)
 
     def head(self, path, **options):
-        return self.router.route(path, ["HEAD"], **options)
+        return self._route_decorator(path, ["HEAD"], **options)
 
     def options(self, path, **options):
-        return self.router.route(path, ["OPTIONS"], **options)
+        return self._route_decorator(path, ["OPTIONS"], **options)
 
     def websocket(self, path, **options):
         """Register a WebSocket route: ``@app.websocket("/ws")`` with
@@ -181,6 +260,15 @@ class JsWebApp:
             if blueprint.url_prefix:
                 full_path = f"{blueprint.url_prefix.rstrip('/')}/{path.lstrip('/')}"
             full_endpoint = f"{blueprint.name}.{endpoint}"
+            if not methods or "GET" in [m.upper() for m in methods]:
+                for kind, url in (
+                    ("docs", self.docs_url),
+                    ("redoc", self.redoc_url),
+                    ("rapidoc", self.rapidoc_url),
+                    ("openapi", self.openapi_url),
+                ):
+                    if url and full_path == url:
+                        self.router.remove_route(_DOCS_ENDPOINTS[kind])
             self.router.add_route(
                 full_path, handler, methods, endpoint=full_endpoint, **options
             )
@@ -546,9 +634,142 @@ class JsWebApp:
             self._middleware_stack = self._build_middleware_stack()
         await self._middleware_stack(scope, receive, send)
 
-    # -- OpenAPI ----------------------------------------------------------
+    # -- OpenAPI / automatic docs -----------------------------------------
+    # Docs are ordinary static routes registered at construction, so the
+    # request hot path is unchanged (one dict lookup, no docs branch).
+    # The schema itself is built lazily on first docs access and cached
+    # against the router generation: adding/removing any route (incl.
+    # blueprints) invalidates it, nothing is built at startup.
+    def _register_docs_routes(self):
+        for kind, url in (
+            ("openapi", self.openapi_url),
+            ("docs", self.docs_url),
+            ("redoc", self.redoc_url),
+            ("rapidoc", self.rapidoc_url),
+        ):
+            endpoint = _DOCS_ENDPOINTS[kind]
+            self.router.remove_route(endpoint)
+            if not url:
+                continue
+            if kind == "openapi":
+                handler = self._openapi_json_handler
+            else:
+                handler = self._make_docs_ui_handler(kind)
+            self.router.add_route(
+                url,
+                handler,
+                ["GET"],
+                endpoint=endpoint,
+                include_in_schema=False,
+            )
+
+    def _make_docs_ui_handler(self, kind):
+        async def handler(req):
+            return HTMLResponse(self._docs_html(kind))
+
+        handler.__name__ = f"jsweb_{kind}_ui"
+        return handler
+
+    def _docs_html(self, kind):
+        spec_url = self.openapi_url or "/openapi.json"
+        key = (kind, spec_url, self.title)
+        cached = self._docs_html_cache.get(key)
+        if cached is not None:
+            return cached
+        title = _html.escape(str(self.title), quote=True)
+        spec = _html.escape(spec_url, quote=True)
+        if kind == "docs":
+            page = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{title} - Swagger UI</title>
+<link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.10.0/swagger-ui.css">
+<style>body{{margin:0;padding:0}}.topbar{{display:none}}</style></head>
+<body><div id="swagger-ui"></div>
+<script src="https://unpkg.com/swagger-ui-dist@5.10.0/swagger-ui-bundle.js"></script>
+<script src="https://unpkg.com/swagger-ui-dist@5.10.0/swagger-ui-standalone-preset.js"></script>
+<script>window.onload=function(){{window.ui=SwaggerUIBundle({{url:'{spec}',dom_id:'#swagger-ui',deepLinking:true,presets:[SwaggerUIBundle.presets.apis,SwaggerUIStandalonePreset],plugins:[SwaggerUIBundle.plugins.DownloadUrl],layout:"StandaloneLayout",persistAuthorization:true,displayRequestDuration:true,filter:true,tryItOutEnabled:true}});}};</script>
+</body></html>"""
+        elif kind == "redoc":
+            page = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{title} - ReDoc</title><style>body{{margin:0;padding:0}}</style></head>
+<body><redoc spec-url='{spec}' hide-hostname="true" expand-responses="200,201" path-in-middle-panel="true" native-scrollbars="true"></redoc>
+<script src="https://cdn.redoc.ly/redoc/latest/bundles/redoc.standalone.js"></script>
+</body></html>"""
+        else:  # rapidoc
+            page = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{title} - RapiDoc</title>
+<script type="module" src="https://unpkg.com/rapidoc/dist/rapidoc-min.js"></script></head>
+<body><rapi-doc spec-url="{spec}" theme="dark" show-header="false" allow-try="true" allow-server-selection="false" allow-authentication="true" render-style="view" schema-style="table" default-schema-tab="model"></rapi-doc>
+</body></html>"""
+        self._docs_html_cache[key] = page
+        return page
+
+    def _openapi_cache_key(self):
+        return (
+            self.router.generation,
+            self.title,
+            self.version,
+            self.description,
+            self._legacy_docs,
+        )
+
     def openapi(self):
-        """Signature-driven OpenAPI 3.0 spec built from compiled plans."""
+        """OpenAPI 3.0 spec, built lazily and cached until routes change.
+
+        Signature-driven from compiled handler plans; after
+        ``setup_openapi_docs()`` the legacy decorator registry is merged
+        in as before. The returned dict is the cached instance — treat
+        it as read-only.
+        """
+        key = self._openapi_cache_key()
+        if self._openapi_cache is not None and self._openapi_cache[0] == key:
+            return self._openapi_cache[1]
         from ..docs.openapi import build_openapi
 
-        return build_openapi(self)
+        spec = build_openapi(
+            self, title=self.title, version=self.version, description=self.description
+        )
+        if self._legacy_docs:
+            from ..docs.ui_handlers import get_builder
+
+            legacy = get_builder().build()
+            docs_urls = {
+                u
+                for u in (
+                    self.docs_url,
+                    self.redoc_url,
+                    self.rapidoc_url,
+                    self.openapi_url,
+                )
+                if u
+            }
+            paths = {
+                p: item
+                for p, item in legacy.get("paths", {}).items()
+                if p not in docs_urls
+            }
+            for path, item in spec["paths"].items():
+                merged = dict(paths.get(path, {}))
+                merged.update(item)
+                paths[path] = merged
+            spec["paths"] = paths
+            components = dict(legacy.get("components", {}))
+            for comp_key, value in spec.get("components", {}).items():
+                merged_c = dict(components.get(comp_key, {}))
+                merged_c.update(value)
+                components[comp_key] = merged_c
+            if components:
+                spec["components"] = components
+        from .response import _dumps_json
+
+        self._openapi_cache = (key, spec, _dumps_json(spec))
+        return spec
+
+    async def _openapi_json_handler(self, req):
+        self.openapi()  # populate cache if stale
+        return Response(self._openapi_cache[2], content_type="application/json")
