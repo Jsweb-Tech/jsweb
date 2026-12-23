@@ -5,7 +5,7 @@ This module provides functionality for serving static files from the filesystem.
 import mimetypes
 import os
 
-from .response import HTMLResponse, Response
+from .core.response import HTMLResponse, Response
 
 
 def serve_static(request_path: str, static_url: str, static_dir: str) -> Response:

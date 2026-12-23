@@ -4,10 +4,10 @@ import os
 from jinja2 import Environment, FileSystemLoader
 
 from jsweb import __VERSION__
-from jsweb.auth import admin_required, login_user
-from jsweb.blueprints import Blueprint
+from jsweb.authn.auth import admin_required, login_user
+from jsweb.core.blueprints import Blueprint
+from jsweb.core.response import HTMLResponse, redirect, url_for
 from jsweb.forms import Form, StringField
-from jsweb.response import HTMLResponse, redirect, url_for
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +26,7 @@ def _inspect():
 
 
 def _db_session():
-    from jsweb.database import db_session
+    from jsweb.db.database import db_session
 
     return db_session
 

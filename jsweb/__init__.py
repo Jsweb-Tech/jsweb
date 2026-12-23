@@ -17,40 +17,9 @@ Key exports include:
 - Validators: `DataRequired`, `Email`, `Length`, etc.
 """
 
-from jsweb.app import JsWebApp
-from jsweb.auth import get_current_user, login_required, login_user, logout_user
-from jsweb.background import BackgroundTask, BackgroundTasks
-from jsweb.blueprints import Blueprint
-from jsweb.cache import ETagMiddleware, MemoryCache, RedisCache, cache, generate_etag
-from jsweb.forms import *
-from jsweb.middleware import (
-    CORSMiddleware,
-    GZipMiddleware,
-    SecurityHeadersMiddleware,
-    TrustedHostMiddleware,
-)
-from jsweb.observability import (
-    AccessLogMiddleware,
-    RequestIDMiddleware,
-    add_health_route,
-    healthz,
-)
-from jsweb.params import (
-    Body,
-    Cookie,
-    Depends,
-    Header,
-    HTTPException,
-    Path,
-    Query,
-    RequestValidationError,
-    status,
-)
-from jsweb.ratelimit import RateLimitMiddleware, rate_limit
-from jsweb.request import Request, UploadedFile
-from jsweb.response import *
-from jsweb.security import check_password_hash, generate_password_hash
-from jsweb.security_deps import (
+from jsweb.authn.auth import get_current_user, login_required, login_user, logout_user
+from jsweb.authn.security import check_password_hash, generate_password_hash
+from jsweb.authn.security_deps import (
     APIKeyCookie,
     APIKeyHeader,
     APIKeyQuery,
@@ -67,17 +36,55 @@ from jsweb.security_deps import (
     decode_token,
     encode_session,
 )
-from jsweb.server import *
-from jsweb.streaming import (
+from jsweb.core.app import JsWebApp
+from jsweb.core.blueprints import Blueprint
+from jsweb.core.params import (
+    Body,
+    Cookie,
+    Depends,
+    Header,
+    HTTPException,
+    Path,
+    Query,
+    RequestValidationError,
+    status,
+)
+from jsweb.core.request import Request, UploadedFile
+from jsweb.core.response import *
+from jsweb.forms import *
+from jsweb.plugins.cache import (
+    ETagMiddleware,
+    MemoryCache,
+    RedisCache,
+    cache,
+    generate_etag,
+)
+from jsweb.plugins.middleware import (
+    CORSMiddleware,
+    GZipMiddleware,
+    SecurityHeadersMiddleware,
+    TrustedHostMiddleware,
+)
+from jsweb.plugins.observability import (
+    AccessLogMiddleware,
+    RequestIDMiddleware,
+    add_health_route,
+    healthz,
+)
+from jsweb.plugins.ratelimit import RateLimitMiddleware, rate_limit
+from jsweb.realtime.background import BackgroundTask, BackgroundTasks
+from jsweb.realtime.streaming import (
     EventSourceResponse,
     FileResponse,
     StreamingResponse,
     format_sse,
 )
+from jsweb.realtime.websockets import WebSocket, WebSocketDisconnect
+from jsweb.server import *
 from jsweb.testclient import TestClient
 from jsweb.validators import *
-from jsweb.websockets import WebSocket, WebSocketDisconnect
 
-from .response import url_for
+from .core.response import url_for
 
-__VERSION__ = "1.2.1"
+__version__ = "2.0.0"
+__VERSION__ = __version__

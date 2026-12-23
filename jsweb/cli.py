@@ -11,7 +11,7 @@ import sys
 from jinja2 import Environment, FileSystemLoader
 
 from jsweb import __VERSION__
-from jsweb.app import JsWebApp
+from jsweb.core.app import JsWebApp
 from jsweb.logging_config import setup_logging
 from jsweb.server import run
 from jsweb.utils import get_local_ip
@@ -411,7 +411,7 @@ def create_admin_user():
     """
     logger.info("Creating a new admin user...")
     try:
-        from jsweb.database import db_session, init_db
+        from jsweb.db.database import db_session, init_db
     except ImportError as e:
         logger.error(f"❌ {e}")
         return
@@ -564,7 +564,7 @@ def cli():
                 f"+{driver}" in database_url.split("://", 1)[0]
                 for driver in async_drivers
             ):
-                from jsweb.database import init_db
+                from jsweb.db.database import init_db
 
                 init_db(database_url)
 
@@ -626,7 +626,7 @@ def cli():
         try:
             import models
 
-            from jsweb.database import init_db
+            from jsweb.db.database import init_db
 
             init_db(config.DATABASE_URL)
         except Exception as e:

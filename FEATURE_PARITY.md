@@ -1,5 +1,17 @@
 # JsWeb vs FastAPI — Feature-Parity Audit
 
+> **Status (2.0.0, 2026-12-23):** the gaps identified by this audit were
+> addressed in the 2.0 release — typed params/validation, dependency
+> injection, runtime JWT/OAuth2/API-key security, WebSockets, background
+> tasks, streaming/SSE, cache, rate limiting, TestClient and
+> signature-driven OpenAPI are all implemented and tested (250 tests).
+> This file is kept at the repository root as the historical audit
+> record; current feature documentation lives at
+> <https://jsweb-tech.github.io/jsweb/> and release details in
+> `CHANGELOG.md`. Known remaining gaps: `OAuth2PasswordRequestForm`,
+> SSE heartbeat, cache stampede protection, multi-worker rate-limit
+> state without Redis.
+
 > Evidence-based audit of the code in this repository (branch
 > `perf/phase-1-core-speed`, including its uncommitted Phase 1 changes) against
 > the feature surface a FastAPI user expects. Inspected: `jsweb/` (`app`,

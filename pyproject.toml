@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jsweb"
-version = "1.2.1"
+version = "2.0.0"
 description = "JsWeb - A lightweight and modern Python web framework designed for speed and simplicity."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -206,7 +206,7 @@ ignore = [
 "Tests/*" = ["F401", "B007", "E731"]
 # database.py exports SQLAlchemy names lazily via module __getattr__ (PEP 562)
 # so core installs without jsweb[db] never import SQLAlchemy.
-"jsweb/database.py" = ["F822"]
+"jsweb/db/database.py" = ["F822"]
 
 # Depends()/Security()/param markers in defaults are the framework's DI idiom
 # (same pattern FastAPI documents); they are immutable declaration objects,
@@ -226,16 +226,28 @@ extend-immutable-calls = [
     "jsweb.APIKeyQuery",
     "jsweb.APIKeyCookie",
     "jsweb.OAuth2PasswordBearer",
+    "jsweb.authn.security_deps.Security",
     "jsweb.security_deps.Security",
+    "jsweb.authn.security_deps.HTTPBasic",
     "jsweb.security_deps.HTTPBasic",
+    "jsweb.authn.security_deps.HTTPBearer",
     "jsweb.security_deps.HTTPBearer",
+    "jsweb.authn.security_deps.APIKeyHeader",
     "jsweb.security_deps.APIKeyHeader",
+    "jsweb.authn.security_deps.APIKeyQuery",
     "jsweb.security_deps.APIKeyQuery",
+    "jsweb.authn.security_deps.APIKeyCookie",
     "jsweb.security_deps.APIKeyCookie",
+    "jsweb.authn.security_deps.OAuth2PasswordBearer",
     "jsweb.security_deps.OAuth2PasswordBearer",
+    "jsweb.core.params.Body",
     "jsweb.params.Body",
+    "jsweb.core.params.Query",
     "jsweb.params.Query",
+    "jsweb.core.params.Header",
     "jsweb.params.Header",
+    "jsweb.core.params.Cookie",
     "jsweb.params.Cookie",
+    "jsweb.core.params.Path",
     "jsweb.params.Path",
 ]

@@ -302,7 +302,7 @@ class _WebSocketTestSession:
         msg = self._next_message()
         if msg["type"] == "websocket.close":
             self._closed = True
-            from .websockets import WebSocketDisconnect
+            from .realtime.websockets import WebSocketDisconnect
 
             raise WebSocketDisconnect(msg.get("code", 1000))
         return msg
