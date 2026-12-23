@@ -7,7 +7,7 @@ name = "jsweb"
 version = "1.2.1"
 description = "JsWeb - A lightweight and modern Python web framework designed for speed and simplicity."
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.10"
 license = {text = "MIT"}
 authors = [
     { name = "Jones Peter", email = "jonespetersoftware@gmail.com" }
@@ -24,11 +24,10 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
     "Topic :: Software Development :: Libraries :: Application Frameworks"
 ]
@@ -157,7 +156,7 @@ directory = "htmlcov"
 
 [tool.black]
 line-length = 88
-target-version = ["py38"]
+target-version = ["py310"]
 include = '\.pyi?$'
 exclude = '''
 /(
@@ -172,7 +171,7 @@ exclude = '''
 
 [tool.ruff]
 line-length = 88
-target-version = "py311"  # adjust if needed
+target-version = "py310"
 fix = false
 
 exclude = [
@@ -205,3 +204,38 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401", "F403"]
 "Tests/*" = ["F401", "B007", "E731"]
+# database.py exports SQLAlchemy names lazily via module __getattr__ (PEP 562)
+# so core installs without jsweb[db] never import SQLAlchemy.
+"jsweb/database.py" = ["F822"]
+
+# Depends()/Security()/param markers in defaults are the framework's DI idiom
+# (same pattern FastAPI documents); they are immutable declaration objects,
+# not per-call mutable state.
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = [
+    "jsweb.Depends",
+    "jsweb.Security",
+    "jsweb.Body",
+    "jsweb.Query",
+    "jsweb.Header",
+    "jsweb.Cookie",
+    "jsweb.Path",
+    "jsweb.HTTPBasic",
+    "jsweb.HTTPBearer",
+    "jsweb.APIKeyHeader",
+    "jsweb.APIKeyQuery",
+    "jsweb.APIKeyCookie",
+    "jsweb.OAuth2PasswordBearer",
+    "jsweb.security_deps.Security",
+    "jsweb.security_deps.HTTPBasic",
+    "jsweb.security_deps.HTTPBearer",
+    "jsweb.security_deps.APIKeyHeader",
+    "jsweb.security_deps.APIKeyQuery",
+    "jsweb.security_deps.APIKeyCookie",
+    "jsweb.security_deps.OAuth2PasswordBearer",
+    "jsweb.params.Body",
+    "jsweb.params.Query",
+    "jsweb.params.Header",
+    "jsweb.params.Cookie",
+    "jsweb.params.Path",
+]

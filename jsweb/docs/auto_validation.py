@@ -67,7 +67,8 @@ def validate_request_body(dto_class: type):
                 from jsweb.response import JSONResponse
 
                 return JSONResponse(
-                    {"error": "Invalid request body", "details": str(e)}, status_code=422
+                    {"error": "Invalid request body", "details": str(e)},
+                    status_code=422,
                 )
 
             # Call original handler (sync or async)

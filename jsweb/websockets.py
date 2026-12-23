@@ -74,9 +74,7 @@ class WebSocket:
         if isinstance(query_string, bytes):
             query_string = query_string.decode("utf-8", "replace")
         self.query_multi = parse_qs(query_string, keep_blank_values=True)
-        self.query_params = {
-            key: values[0] for key, values in self.query_multi.items()
-        }
+        self.query_params = {key: values[0] for key, values in self.query_multi.items()}
         # Request-style aliases so security schemes / dependencies can
         # treat a WebSocket like a Request.
         self.query = self.query_params
@@ -137,15 +135,19 @@ class WebSocket:
         if headers:
             items = headers.items() if isinstance(headers, dict) else headers
             for key, value in items:
-                raw_headers.append([
-                    key.encode("latin-1") if isinstance(key, str) else key,
-                    value.encode("latin-1") if isinstance(value, str) else value,
-                ])
-        await self._send({
-            "type": "websocket.accept",
-            "subprotocol": subprotocol,
-            "headers": raw_headers,
-        })
+                raw_headers.append(
+                    [
+                        key.encode("latin-1") if isinstance(key, str) else key,
+                        value.encode("latin-1") if isinstance(value, str) else value,
+                    ]
+                )
+        await self._send(
+            {
+                "type": "websocket.accept",
+                "subprotocol": subprotocol,
+                "headers": raw_headers,
+            }
+        )
         self._state = "connected"
 
     async def close(self, code=1000, reason="") -> None:
@@ -153,11 +155,13 @@ class WebSocket:
         if self._state == "closed":
             return
         self._state = "closed"
-        await self._send({
-            "type": "websocket.close",
-            "code": code,
-            "reason": reason,
-        })
+        await self._send(
+            {
+                "type": "websocket.close",
+                "code": code,
+                "reason": reason,
+            }
+        )
 
     def _require_connected(self, action):
         if self._state == "connecting":

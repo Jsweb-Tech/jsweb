@@ -6,7 +6,7 @@ This page covers both. You can mix them in one app.
 
 ## Prerequisites
 
-- Python 3.8+ (3.10+ recommended; `Annotated[...]` examples need 3.9+)
+- Python 3.10+
 - `pip`
 
 ## Installation

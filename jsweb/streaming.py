@@ -77,8 +77,9 @@ class StreamingResponse(Response):
     threadpool so a blocking generator cannot stall the event loop.
     """
 
-    def __init__(self, content, status_code=200, headers=None,
-                 media_type=None, background=None):
+    def __init__(
+        self, content, status_code=200, headers=None, media_type=None, background=None
+    ):
         self.content = content
         self.background = background
         super().__init__(
@@ -93,18 +94,19 @@ class StreamingResponse(Response):
         headers.pop("content-length", None)
         if extra:
             headers.update(extra)
-        pairs = [[k.encode("latin-1"), v.encode("latin-1")]
-                 for k, v in headers.items()]
+        pairs = [[k.encode("latin-1"), v.encode("latin-1")] for k, v in headers.items()]
         for cookie in self._cookies:
             pairs.append([b"set-cookie", cookie.encode("latin-1")])
         return pairs
 
     async def _send_start(self, send, status=None, extra_headers=None):
-        await send({
-            "type": "http.response.start",
-            "status": self.status_code if status is None else status,
-            "headers": self._headers_list(extra_headers),
-        })
+        await send(
+            {
+                "type": "http.response.start",
+                "status": self.status_code if status is None else status,
+                "headers": self._headers_list(extra_headers),
+            }
+        )
 
     @staticmethod
     def _chunk_bytes(chunk) -> bytes:
@@ -122,33 +124,37 @@ class StreamingResponse(Response):
         if isinstance(content, (str, bytes, bytearray)):
             chunks = [content]
             for chunk in chunks:
-                await send({
-                    "type": "http.response.body",
-                    "body": self._chunk_bytes(chunk),
-                    "more_body": True,
-                })
+                await send(
+                    {
+                        "type": "http.response.body",
+                        "body": self._chunk_bytes(chunk),
+                        "more_body": True,
+                    }
+                )
             return
         if hasattr(content, "__aiter__"):
             async for chunk in content:
-                await send({
-                    "type": "http.response.body",
-                    "body": self._chunk_bytes(chunk),
-                    "more_body": True,
-                })
+                await send(
+                    {
+                        "type": "http.response.body",
+                        "body": self._chunk_bytes(chunk),
+                        "more_body": True,
+                    }
+                )
             return
         iterator = iter(content)
         loop = asyncio.get_running_loop()
         while True:
-            chunk = await loop.run_in_executor(
-                None, lambda: next(iterator, _SENTINEL)
-            )
+            chunk = await loop.run_in_executor(None, lambda: next(iterator, _SENTINEL))
             if chunk is _SENTINEL:
                 return
-            await send({
-                "type": "http.response.body",
-                "body": self._chunk_bytes(chunk),
-                "more_body": True,
-            })
+            await send(
+                {
+                    "type": "http.response.body",
+                    "body": self._chunk_bytes(chunk),
+                    "more_body": True,
+                }
+            )
 
     async def __call__(self, scope, receive, send):
         try:
@@ -174,9 +180,16 @@ class FileResponse(StreamingResponse):
     in the handler, not mid-response.
     """
 
-    def __init__(self, path, status_code=200, headers=None,
-                 media_type=None, filename=None, background=None,
-                 chunk_size=65536):
+    def __init__(
+        self,
+        path,
+        status_code=200,
+        headers=None,
+        media_type=None,
+        filename=None,
+        background=None,
+        chunk_size=65536,
+    ):
         self.path = os.fspath(path)
         stat = os.stat(self.path)  # FileNotFoundError propagates
         if os.path.isdir(self.path):
@@ -186,22 +199,15 @@ class FileResponse(StreamingResponse):
         self.filename = filename
         if media_type is None:
             media_type = (
-                mimetypes.guess_type(self.path)[0]
-                or "application/octet-stream"
+                mimetypes.guess_type(self.path)[0] or "application/octet-stream"
             )
         merged = _normalise_headers(headers)
         merged.setdefault("accept-ranges", "bytes")
-        merged.setdefault(
-            "etag", f'"{stat.st_mtime_ns:x}-{stat.st_size:x}"'
-        )
-        merged.setdefault(
-            "last-modified", formatdate(stat.st_mtime, usegmt=True)
-        )
+        merged.setdefault("etag", f'"{stat.st_mtime_ns:x}-{stat.st_size:x}"')
+        merged.setdefault("last-modified", formatdate(stat.st_mtime, usegmt=True))
         if filename is not None:
             safe = re.sub(r'[\r\n"]', "_", str(filename))
-            merged.setdefault(
-                "content-disposition", f'attachment; filename="{safe}"'
-            )
+            merged.setdefault("content-disposition", f'attachment; filename="{safe}"')
         super().__init__(
             content=(),  # body is produced by __call__, not _iterate
             status_code=status_code,
@@ -241,7 +247,8 @@ class FileResponse(StreamingResponse):
         try:
             if_none_match = request_headers.get("if-none-match")
             if if_none_match and if_none_match.strip() in (
-                "*", self.headers.get("etag")
+                "*",
+                self.headers.get("etag"),
             ):
                 await self._send_start(send, status=304)
                 await send({"type": "http.response.body", "body": b""})
@@ -269,23 +276,24 @@ class FileResponse(StreamingResponse):
                 status = 206
                 extra = {
                     "content-length": str(end - start + 1),
-                    "content-range": (
-                        f"bytes {start}-{end}/{self.file_size}"
-                    ),
+                    "content-range": (f"bytes {start}-{end}/{self.file_size}"),
                 }
             # _send_start strips content-length by default; put it back
             # explicitly since a file's length is known.
             headers = dict(self.headers)
             headers.update(extra)
-            pairs = [[k.encode("latin-1"), v.encode("latin-1")]
-                     for k, v in headers.items()]
+            pairs = [
+                [k.encode("latin-1"), v.encode("latin-1")] for k, v in headers.items()
+            ]
             for cookie in self._cookies:
                 pairs.append([b"set-cookie", cookie.encode("latin-1")])
-            await send({
-                "type": "http.response.start",
-                "status": status,
-                "headers": pairs,
-            })
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": status,
+                    "headers": pairs,
+                }
+            )
 
             if scope.get("method", "GET").upper() == "HEAD" or self.file_size == 0:
                 await send({"type": "http.response.body", "body": b""})
@@ -298,17 +306,17 @@ class FileResponse(StreamingResponse):
                     handle.seek(start)
                 while remaining > 0:
                     to_read = min(self.chunk_size, remaining)
-                    chunk = await loop.run_in_executor(
-                        None, handle.read, to_read
-                    )
+                    chunk = await loop.run_in_executor(None, handle.read, to_read)
                     if not chunk:
                         break
                     remaining -= len(chunk)
-                    await send({
-                        "type": "http.response.body",
-                        "body": chunk,
-                        "more_body": remaining > 0,
-                    })
+                    await send(
+                        {
+                            "type": "http.response.body",
+                            "body": chunk,
+                            "more_body": remaining > 0,
+                        }
+                    )
             if remaining > 0:
                 # File shrank under us; terminate the body cleanly.
                 await send({"type": "http.response.body", "body": b""})
@@ -363,8 +371,7 @@ class EventSourceResponse(StreamingResponse):
     * anything else JSON-serialisable -- sent as JSON ``data:``.
     """
 
-    def __init__(self, content, status_code=200, headers=None,
-                 background=None):
+    def __init__(self, content, status_code=200, headers=None, background=None):
         merged = _normalise_headers(headers)
         merged.setdefault("cache-control", "no-cache")
         merged.setdefault("connection", "keep-alive")

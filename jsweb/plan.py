@@ -16,7 +16,6 @@ import dataclasses
 import inspect
 import json as _json
 import typing
-from collections.abc import AsyncGenerator, Generator
 
 from .params import Body, Cookie, Depends, Header, Path, Query, RequestValidationError
 from .request import Request
@@ -80,7 +79,9 @@ _SCALARS = {int: int, float: float, str: str, bool: _to_bool}
 
 def _unwrap_annotated(annotation):
     """Return (base_annotation, metadata_tuple)."""
-    if typing.get_origin(annotation) is not None and hasattr(annotation, "__metadata__"):
+    if typing.get_origin(annotation) is not None and hasattr(
+        annotation, "__metadata__"
+    ):
         args = typing.get_args(annotation)
         return args[0], args[1:]
     return annotation, ()
@@ -92,14 +93,23 @@ def _is_list_type(annotation) -> bool:
 
 class _Extractor:
     __slots__ = (
-        "name", "source", "key", "annotation", "converter", "adapter",
-        "required", "default", "is_list", "is_model", "marker",
+        "name",
+        "source",
+        "key",
+        "annotation",
+        "converter",
+        "adapter",
+        "required",
+        "default",
+        "is_list",
+        "is_model",
+        "marker",
     )
 
     def __init__(self, name, source, key, annotation, required, default, marker=None):
         self.name = name
-        self.source = source          # path|query|header|cookie|body|request
-        self.key = key                # lookup key (alias / header name)
+        self.source = source  # path|query|header|cookie|body|request
+        self.key = key  # lookup key (alias / header name)
         self.annotation = annotation
         self.required = required
         self.default = default
@@ -119,8 +129,16 @@ class _Extractor:
 
 
 class _Dependency:
-    __slots__ = ("name", "callable", "plan", "use_cache", "is_async_gen",
-                 "is_gen", "is_async", "annotation")
+    __slots__ = (
+        "name",
+        "callable",
+        "plan",
+        "use_cache",
+        "is_async_gen",
+        "is_gen",
+        "is_async",
+        "annotation",
+    )
 
     def __init__(self, name, dependency, use_cache, path_names, annotation=None):
         self.name = name
@@ -129,8 +147,12 @@ class _Dependency:
         self.annotation = annotation
         self.is_async_gen = inspect.isasyncgenfunction(dependency)
         self.is_gen = inspect.isgeneratorfunction(dependency)
-        self.is_async = inspect.iscoroutinefunction(dependency) or inspect.iscoroutinefunction(
-            getattr(type(dependency), "__call__", None)
+        # noqa B004: need the unbound type.__call__ for iscoroutinefunction,
+        # callable() cannot answer that.
+        self.is_async = inspect.iscoroutinefunction(
+            dependency
+        ) or inspect.iscoroutinefunction(
+            getattr(type(dependency), "__call__", None)  # noqa: B004
         )
         self.plan = _compile_callable(dependency, path_names, is_dependency=True)
 
@@ -150,15 +172,25 @@ def compile_dependency(dependency, path_names=frozenset()):
 
 class HandlerPlan:
     __slots__ = (
-        "handler", "is_async", "is_fast", "wants_request", "extractors",
-        "dependencies", "has_body", "openapi_params", "openapi_body",
-        "return_annotation", "has_kwargs",
+        "handler",
+        "is_async",
+        "is_fast",
+        "wants_request",
+        "extractors",
+        "dependencies",
+        "has_body",
+        "openapi_params",
+        "openapi_body",
+        "return_annotation",
+        "has_kwargs",
     )
 
     def __init__(self, handler):
         self.handler = handler
-        self.is_async = inspect.iscoroutinefunction(handler) or inspect.iscoroutinefunction(
-            getattr(type(handler), "__call__", None)
+        self.is_async = inspect.iscoroutinefunction(
+            handler
+        ) or inspect.iscoroutinefunction(
+            getattr(type(handler), "__call__", None)  # noqa: B004
         )
         self.is_fast = False
         self.wants_request = False
@@ -177,7 +209,7 @@ def _type_hints(func):
     except Exception:
         pass
     # Callable instances (e.g. security schemes): hints live on __call__.
-    call = getattr(type(func), "__call__", None)
+    call = getattr(type(func), "__call__", None)  # noqa: B004
     if call is not None:
         try:
             return typing.get_type_hints(call, include_extras=True)
@@ -199,7 +231,8 @@ def _compile_callable(func, path_names, is_dependency=False):
     plan.return_annotation = hints.get("return")
 
     params = [
-        p for p in sig.parameters.values()
+        p
+        for p in sig.parameters.values()
         if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)
     ]
     has_kwargs = any(p.kind is p.VAR_KEYWORD for p in sig.parameters.values())
@@ -235,7 +268,11 @@ def _compile_callable(func, path_names, is_dependency=False):
             legacy = False
             extractors.append(_Extractor(name, "background", name, None, True, None))
             continue
-        if base_name == "WebSocket" or name in ("websocket", "ws") and base_name in (None, "WebSocket"):
+        if (
+            base_name == "WebSocket"
+            or name in ("websocket", "ws")
+            and base_name in (None, "WebSocket")
+        ):
             legacy = False
             extractors.append(_Extractor(name, "websocket", name, None, True, None))
             continue
@@ -251,8 +288,13 @@ def _compile_callable(func, path_names, is_dependency=False):
         if depends is not None:
             legacy = False
             dependencies.append(
-                _Dependency(name, depends.dependency, depends.use_cache,
-                            path_names, annotation=base)
+                _Dependency(
+                    name,
+                    depends.dependency,
+                    depends.use_cache,
+                    path_names,
+                    annotation=base,
+                )
             )
             continue
 
@@ -265,7 +307,8 @@ def _compile_callable(func, path_names, is_dependency=False):
         elif name in path_names:
             source = "path"
         elif base is not None and (
-            _is_model(base) or _is_dataclass(base)
+            _is_model(base)
+            or _is_dataclass(base)
             or typing.get_origin(base) in (dict, list)
             or base in (dict, list)
         ):
@@ -287,8 +330,9 @@ def _compile_callable(func, path_names, is_dependency=False):
         if source == "path":
             required = True
         extractors.append(
-            _Extractor(name, source, key, base, required,
-                       None if required else default, marker)
+            _Extractor(
+                name, source, key, base, required, None if required else default, marker
+            )
         )
 
     if has_kwargs:
@@ -362,6 +406,7 @@ def compile_plan(handler, path_names=()):
 # Runtime execution
 # ---------------------------------------------------------------------------
 
+
 async def _resolve_dependency(dep, req, path_params, cache, cleanups, errors):
     original = dep.callable
     overrides = getattr(req.app, "dependency_overrides", None) if req.app else None
@@ -370,8 +415,9 @@ async def _resolve_dependency(dep, req, path_params, cache, cleanups, errors):
         replacement = overrides[original]
         if replacement is not original:
             target = compile_dependency(replacement, frozenset(path_params))
-            target = _Dependency(dep.name, replacement, dep.use_cache,
-                                 frozenset(path_params))
+            target = _Dependency(
+                dep.name, replacement, dep.use_cache, frozenset(path_params)
+            )
             target.plan = compile_dependency(replacement, frozenset(path_params)).plan
             target.is_async_gen = inspect.isasyncgenfunction(replacement)
             target.is_gen = inspect.isgeneratorfunction(replacement)
@@ -427,6 +473,7 @@ async def _build_kwargs(plan, req, path_params, cache, cleanups, errors):
             tasks = scope.get("jsweb.background_tasks")
             if tasks is None:
                 from .background import BackgroundTasks
+
                 tasks = BackgroundTasks()
                 scope["jsweb.background_tasks"] = tasks
             kwargs[ext.name] = tasks
@@ -462,10 +509,13 @@ async def _build_kwargs(plan, req, path_params, cache, cleanups, errors):
                     try:
                         body_parsed = _json.loads(body_bytes)
                     except Exception:
-                        errors.append({
-                            "loc": ["body"], "msg": "Invalid JSON",
-                            "type": "json_invalid",
-                        })
+                        errors.append(
+                            {
+                                "loc": ["body"],
+                                "msg": "Invalid JSON",
+                                "type": "json_invalid",
+                            }
+                        )
                         body_parsed = None
                 raw = body_parsed
                 if isinstance(raw, dict) and ext.name in raw and ext.marker is not None:
@@ -473,11 +523,13 @@ async def _build_kwargs(plan, req, path_params, cache, cleanups, errors):
 
         if raw is _MISSING:
             if ext.required:
-                errors.append({
-                    "loc": [source, ext.key],
-                    "msg": "Field required",
-                    "type": "missing",
-                })
+                errors.append(
+                    {
+                        "loc": [source, ext.key],
+                        "msg": "Field required",
+                        "type": "missing",
+                    }
+                )
             else:
                 kwargs[ext.name] = ext.default
             continue
@@ -508,11 +560,13 @@ def _pydantic_errors(exc, prefix):
     if callable(errors_fn):
         out = []
         for err in errors_fn():
-            out.append({
-                "loc": list(prefix) + [str(p) for p in err.get("loc", ())],
-                "msg": err.get("msg", "validation error"),
-                "type": err.get("type", "value_error"),
-            })
+            out.append(
+                {
+                    "loc": list(prefix) + [str(p) for p in err.get("loc", ())],
+                    "msg": err.get("msg", "validation error"),
+                    "type": err.get("type", "value_error"),
+                }
+            )
         return out
     return [{"loc": list(prefix), "msg": str(exc), "type": "value_error"}]
 
@@ -520,11 +574,13 @@ def _pydantic_errors(exc, prefix):
 def _convert_errors(exc, source, key):
     if hasattr(exc, "errors"):
         return _pydantic_errors(exc, (source,))
-    return [{
-        "loc": [source, key],
-        "msg": str(exc) or "validation error",
-        "type": "value_error",
-    }]
+    return [
+        {
+            "loc": [source, key],
+            "msg": str(exc) or "validation error",
+            "type": "value_error",
+        }
+    ]
 
 
 async def run_plan(plan, req, path_params):

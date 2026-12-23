@@ -11,7 +11,6 @@ from .introspection import introspect_app_routes
 from .registry import openapi_registry
 from .schema_builder import OpenAPISchemaBuilder
 from .ui_handlers import (
-    openapi_json_handler,
     rapidoc_handler,
     redoc_handler,
     set_builder,
@@ -153,9 +152,10 @@ def setup_openapi_docs(
     # decorator registry with the signature-driven spec from compiled
     # handler plans (typed routes win per path+method).
     if openapi_url:
-        async def _merged_openapi_handler(req, _app=app, _title=title,
-                                          _version=version,
-                                          _description=description):
+
+        async def _merged_openapi_handler(
+            req, _app=app, _title=title, _version=version, _description=description
+        ):
             from jsweb.response import JSONResponse
 
             from .openapi import build_openapi
@@ -186,13 +186,17 @@ def setup_openapi_docs(
         )
 
     if docs_url:
-        app.route(docs_url, methods=["GET"], include_in_schema=False)(swagger_ui_handler)
+        app.route(docs_url, methods=["GET"], include_in_schema=False)(
+            swagger_ui_handler
+        )
 
     if redoc_url:
         app.route(redoc_url, methods=["GET"], include_in_schema=False)(redoc_handler)
 
     if rapidoc_url:
-        app.route(rapidoc_url, methods=["GET"], include_in_schema=False)(rapidoc_handler)
+        app.route(rapidoc_url, methods=["GET"], include_in_schema=False)(
+            rapidoc_handler
+        )
 
     # Print documentation URLs (ASCII-safe for Windows terminals)
     print("\n[*] OpenAPI documentation enabled:")

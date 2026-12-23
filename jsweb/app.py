@@ -34,8 +34,15 @@ class JsWebApp:
             return {"id": uid, "q": q}
     """
 
-    def __init__(self, config=None, *, lifespan=None, title="JsWeb API",
-                 version="1.0.0", dependencies=None):
+    def __init__(
+        self,
+        config=None,
+        *,
+        lifespan=None,
+        title="JsWeb API",
+        version="1.0.0",
+        dependencies=None,
+    ):
         self.router = Router()
         self.template_filters = {}
         self.config = config if config is not None else types.SimpleNamespace()
@@ -43,8 +50,8 @@ class JsWebApp:
         self.version = version
         self.blueprints_with_static_files = []
         self._middleware_stack = None
-        self._user_middleware = []          # [(cls, args, kwargs)]
-        self.exception_handlers = {}        # exc class | status int -> handler
+        self._user_middleware = []  # [(cls, args, kwargs)]
+        self.exception_handlers = {}  # exc class | status int -> handler
         self.dependency_overrides = {}
         self._app_dependencies = list(dependencies or [])
         self._lifespan_factory = lifespan
@@ -117,6 +124,7 @@ class JsWebApp:
     def _method_route(self, method):
         def decorator(path, **options):
             return self.router.route(path, [method], **options)
+
         return decorator
 
     def get(self, path, **options):
@@ -144,14 +152,20 @@ class JsWebApp:
         """Register a WebSocket route: ``@app.websocket("/ws")`` with
         ``async def handler(websocket)``; typed path/query params and
         Depends/Security dependencies work as on HTTP routes."""
+
         def decorator(handler):
             from .routing import Route
 
-            route = Route(path, handler, ["WEBSOCKET"],
-                          options.pop("endpoint", None) or handler.__name__,
-                          **options)
+            route = Route(
+                path,
+                handler,
+                ["WEBSOCKET"],
+                options.pop("endpoint", None) or handler.__name__,
+                **options,
+            )
             self._websocket_routes.append((route, route.plan))
             return handler
+
         return decorator
 
     def register_blueprint(self, blueprint: Blueprint):
@@ -177,6 +191,7 @@ class JsWebApp:
         def decorator(func):
             self.template_filters[name] = func
             return func
+
         return decorator
 
     # -- middleware / exceptions / lifespan ------------------------------
@@ -188,17 +203,20 @@ class JsWebApp:
     def middleware(self, kind="http"):
         """Decorator form: ``@app.middleware("http")`` with
         ``async def mw(req, call_next)``."""
+
         def decorator(func):
             from .middleware import _FunctionMiddleware
 
             self.add_middleware(_FunctionMiddleware, func)
             return func
+
         return decorator
 
     def exception_handler(self, exc):
         def decorator(func):
             self.exception_handlers[exc] = func
             return func
+
         return decorator
 
     def add_exception_handler(self, exc, handler):
@@ -280,9 +298,7 @@ class JsWebApp:
                 headers=dict(exc.headers),
             )
         logger.exception("Unhandled exception in JsWeb handler")
-        return JSONResponse(
-            {"detail": "Internal Server Error"}, status_code=500
-        )
+        return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
 
     async def _run_app_dependencies(self, req, path_params):
         """App/router-level Depends() that run for side effects."""
@@ -309,12 +325,13 @@ class JsWebApp:
             try:
                 route, params = self.router.resolve_route(req.path, req.method)
             except NotFound:
-                raise HTTPException(404, "Not Found")
+                raise HTTPException(404, "Not Found") from None
             except MethodNotAllowed as exc:
                 raise HTTPException(
-                    405, "Method Not Allowed",
+                    405,
+                    "Method Not Allowed",
                     headers={"allow": ", ".join(exc.allowed_methods)},
-                )
+                ) from None
             # Route-level dependencies (side-effect Depends list)
             route_deps = route.dependencies
             if route_deps or self._app_dependencies:
@@ -367,7 +384,8 @@ class JsWebApp:
                     response.set_cookie(
                         SESSION_COOKIE_NAME,
                         encode_session(req.session, secret),
-                        httponly=True, samesite="Lax",
+                        httponly=True,
+                        samesite="Lax",
                         secure=(scope.get("scheme") == "https"),
                     )
                 elif SESSION_COOKIE_NAME in req.cookies:
@@ -510,9 +528,12 @@ class JsWebApp:
         if hasattr(self.config, "SECRET_KEY"):
             from .security_deps import SESSION_COOKIE_NAME, decode_session
 
-            req.session = decode_session(
-                req.cookies.get(SESSION_COOKIE_NAME), self.config.SECRET_KEY
-            ) or {}
+            req.session = (
+                decode_session(
+                    req.cookies.get(SESSION_COOKIE_NAME), self.config.SECRET_KEY
+                )
+                or {}
+            )
             scope["jsweb.session_original"] = dict(req.session)
             if "session" in req.cookies:
                 req.user = get_current_user(req)

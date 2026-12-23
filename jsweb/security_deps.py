@@ -119,6 +119,7 @@ __all__ = [
 # Credential value objects
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class HTTPAuthorizationCredentials:
     """Returned by :class:`HTTPBearer`: ``scheme`` + raw ``credentials``."""
@@ -178,6 +179,7 @@ class SecurityScopes:
 # ---------------------------------------------------------------------------
 # Request duck-typing helpers
 # ---------------------------------------------------------------------------
+
 
 def _headers_of(request) -> dict:
     headers = getattr(request, "headers", None)
@@ -240,6 +242,7 @@ def _authorization(request):
 # Security schemes
 # ---------------------------------------------------------------------------
 
+
 class _SecurityBase:
     """Common scheme plumbing: name, description, OpenAPI, auto_error."""
 
@@ -271,10 +274,12 @@ class HTTPBasic(_SecurityBase):
     included when set).
     """
 
-    def __init__(self, *, realm=None, auto_error=True, scheme_name=None,
-                 description=None):
-        super().__init__(auto_error=auto_error, scheme_name=scheme_name,
-                         description=description)
+    def __init__(
+        self, *, realm=None, auto_error=True, scheme_name=None, description=None
+    ):
+        super().__init__(
+            auto_error=auto_error, scheme_name=scheme_name, description=description
+        )
         self.realm = realm
 
     def openapi_scheme(self) -> dict:
@@ -310,10 +315,12 @@ class HTTPBearer(_SecurityBase):
     only (e.g. ``"JWT"``) and appears in the OpenAPI scheme.
     """
 
-    def __init__(self, *, bearerFormat=None, auto_error=True,
-                 scheme_name=None, description=None):
-        super().__init__(auto_error=auto_error, scheme_name=scheme_name,
-                         description=description)
+    def __init__(
+        self, *, bearerFormat=None, auto_error=True, scheme_name=None, description=None
+    ):
+        super().__init__(
+            auto_error=auto_error, scheme_name=scheme_name, description=description
+        )
         self.bearer_format = bearerFormat
 
     def openapi_scheme(self) -> dict:
@@ -327,21 +334,17 @@ class HTTPBearer(_SecurityBase):
     def __call__(self, request: Request):
         scheme, credentials = _authorization(request)
         if scheme != "bearer" or not credentials:
-            return self._fail(
-                403, "Not authenticated", {"WWW-Authenticate": "Bearer"}
-            )
-        return HTTPAuthorizationCredentials(
-            scheme="Bearer", credentials=credentials
-        )
+            return self._fail(403, "Not authenticated", {"WWW-Authenticate": "Bearer"})
+        return HTTPAuthorizationCredentials(scheme="Bearer", credentials=credentials)
 
 
 class _APIKeyBase(_SecurityBase):
     location = "header"  # header | query | cookie
 
-    def __init__(self, *, name, auto_error=True, scheme_name=None,
-                 description=None):
-        super().__init__(auto_error=auto_error, scheme_name=scheme_name,
-                         description=description)
+    def __init__(self, *, name, auto_error=True, scheme_name=None, description=None):
+        super().__init__(
+            auto_error=auto_error, scheme_name=scheme_name, description=description
+        )
         self.name = name
 
     def openapi_scheme(self) -> dict:
@@ -365,10 +368,15 @@ class APIKeyHeader(_APIKeyBase):
 
     location = "header"
 
-    def __init__(self, name="X-API-Key", *, auto_error=True,
-                 scheme_name=None, description=None):
-        super().__init__(name=name, auto_error=auto_error,
-                         scheme_name=scheme_name, description=description)
+    def __init__(
+        self, name="X-API-Key", *, auto_error=True, scheme_name=None, description=None
+    ):
+        super().__init__(
+            name=name,
+            auto_error=auto_error,
+            scheme_name=scheme_name,
+            description=description,
+        )
 
     def _extract(self, request):
         return _header(request, self.name)
@@ -379,10 +387,15 @@ class APIKeyQuery(_APIKeyBase):
 
     location = "query"
 
-    def __init__(self, name="api_key", *, auto_error=True,
-                 scheme_name=None, description=None):
-        super().__init__(name=name, auto_error=auto_error,
-                         scheme_name=scheme_name, description=description)
+    def __init__(
+        self, name="api_key", *, auto_error=True, scheme_name=None, description=None
+    ):
+        super().__init__(
+            name=name,
+            auto_error=auto_error,
+            scheme_name=scheme_name,
+            description=description,
+        )
 
     def _extract(self, request):
         return _query_value(request, self.name)
@@ -393,10 +406,15 @@ class APIKeyCookie(_APIKeyBase):
 
     location = "cookie"
 
-    def __init__(self, name="api_key", *, auto_error=True,
-                 scheme_name=None, description=None):
-        super().__init__(name=name, auto_error=auto_error,
-                         scheme_name=scheme_name, description=description)
+    def __init__(
+        self, name="api_key", *, auto_error=True, scheme_name=None, description=None
+    ):
+        super().__init__(
+            name=name,
+            auto_error=auto_error,
+            scheme_name=scheme_name,
+            description=description,
+        )
 
     def _extract(self, request):
         return _cookie_value(request, self.name)
@@ -414,11 +432,20 @@ class OAuth2PasswordBearer(_SecurityBase):
     401 with ``WWW-Authenticate: Bearer``.
     """
 
-    def __init__(self, tokenUrl=None, *, token_url=None, scopes=None,
-                 refreshUrl=None, auto_error=True, scheme_name=None,
-                 description=None):
-        super().__init__(auto_error=auto_error, scheme_name=scheme_name,
-                         description=description)
+    def __init__(
+        self,
+        tokenUrl=None,
+        *,
+        token_url=None,
+        scopes=None,
+        refreshUrl=None,
+        auto_error=True,
+        scheme_name=None,
+        description=None,
+    ):
+        super().__init__(
+            auto_error=auto_error, scheme_name=scheme_name, description=description
+        )
         url = tokenUrl if tokenUrl is not None else token_url
         if not url:
             raise TypeError(
@@ -451,15 +478,14 @@ class OAuth2PasswordBearer(_SecurityBase):
     def __call__(self, request: Request):
         scheme, credentials = _authorization(request)
         if scheme != "bearer" or not credentials:
-            return self._fail(
-                401, "Not authenticated", {"WWW-Authenticate": "Bearer"}
-            )
+            return self._fail(401, "Not authenticated", {"WWW-Authenticate": "Bearer"})
         return credentials
 
 
 # ---------------------------------------------------------------------------
 # Security() marker with scopes
 # ---------------------------------------------------------------------------
+
 
 def _accepts_security_scopes(dependency) -> bool:
     try:
@@ -487,8 +513,7 @@ def _is_security_scopes_param(name, annotation) -> bool:
     if name == "security_scopes" or annotation is SecurityScopes:
         return True
     return isinstance(annotation, str) and (
-        annotation == "SecurityScopes"
-        or annotation.endswith(".SecurityScopes")
+        annotation == "SecurityScopes" or annotation.endswith(".SecurityScopes")
     )
 
 
@@ -564,7 +589,8 @@ class _SecurityDependency:
         for slot in HandlerPlan.__slots__:
             setattr(plan, slot, getattr(compiled.plan, slot))
         plan.extractors = tuple(
-            ext for ext in compiled.plan.extractors
+            ext
+            for ext in compiled.plan.extractors
             if not _is_security_scopes_param(ext.name, ext.annotation)
         )
 
@@ -672,8 +698,9 @@ class Security(Depends):
         )
 
     def __repr__(self):  # pragma: no cover - debugging aid
-        name = getattr(self.original_dependency, "__name__",
-                       repr(self.original_dependency))
+        name = getattr(
+            self.original_dependency, "__name__", repr(self.original_dependency)
+        )
         return f"Security({name}, scopes={self.scopes!r})"
 
 
@@ -699,15 +726,14 @@ def collect_openapi_security(plan):
     from .plan import compile_dependency
 
     schemes: dict = {}
-    assigned: dict = {}          # id(callable) -> assigned scheme name
-    requirements: dict = {}      # assigned name -> [scopes, order-kept]
+    assigned: dict = {}  # id(callable) -> assigned scheme name
+    requirements: dict = {}  # assigned name -> [scopes, order-kept]
 
     def record(callable_obj, scopes):
         scheme = callable_obj.openapi_scheme()
         name = assigned.get(id(callable_obj))
         if name is None:
-            base = getattr(callable_obj, "scheme_name",
-                           type(callable_obj).__name__)
+            base = getattr(callable_obj, "scheme_name", type(callable_obj).__name__)
             name = base
             suffix = 2
             while name in schemes and schemes[name] != scheme:
@@ -725,11 +751,16 @@ def collect_openapi_security(plan):
             callable_obj = dep.callable
             if isinstance(callable_obj, _SecurityDependency):
                 inner = compile_dependency(callable_obj.dependency)
-                walk(inner.plan.dependencies,
-                     list(scopes) + list(callable_obj.scopes), seen)
+                walk(
+                    inner.plan.dependencies,
+                    list(scopes) + list(callable_obj.scopes),
+                    seen,
+                )
                 if hasattr(callable_obj.dependency, "openapi_scheme"):
-                    record(callable_obj.dependency,
-                           list(scopes) + list(callable_obj.scopes))
+                    record(
+                        callable_obj.dependency,
+                        list(scopes) + list(callable_obj.scopes),
+                    )
                 continue
             if hasattr(callable_obj, "openapi_scheme") and hasattr(
                 callable_obj, "scheme_name"
@@ -747,14 +778,13 @@ def collect_openapi_security(plan):
 # JWT (HS256, stdlib only)
 # ---------------------------------------------------------------------------
 
+
 class JWTError(HTTPException):
     """Invalid/expired token.  An ``HTTPException`` with status 401, so
     raising it from a dependency returns a 401 response directly."""
 
     def __init__(self, detail="Could not validate credentials"):
-        super().__init__(
-            401, detail, headers={"WWW-Authenticate": "Bearer"}
-        )
+        super().__init__(401, detail, headers={"WWW-Authenticate": "Bearer"})
 
 
 _B64URL_RE = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -782,8 +812,9 @@ def _secret_bytes(secret) -> bytes:
     return bytes(secret)
 
 
-def create_access_token(data: dict, secret, expires_minutes=30,
-                        algorithm="HS256", expires_delta=None) -> str:
+def create_access_token(
+    data: dict, secret, expires_minutes=30, algorithm="HS256", expires_delta=None
+) -> str:
     """Create a signed HS256 JWT.
 
     ``data`` is copied (never mutated); ``iat`` is set to now and ``exp``
@@ -809,12 +840,14 @@ def create_access_token(data: dict, secret, expires_minutes=30,
     elif expires_minutes is not None:
         payload["exp"] = now + int(expires_minutes * 60)
     header = {"alg": "HS256", "typ": "JWT"}
-    signing_input = ".".join([
-        _b64url_encode(json.dumps(header, separators=(",", ":")).encode()),
-        _b64url_encode(
-            json.dumps(payload, separators=(",", ":"), default=str).encode()
-        ),
-    ])
+    signing_input = ".".join(
+        [
+            _b64url_encode(json.dumps(header, separators=(",", ":")).encode()),
+            _b64url_encode(
+                json.dumps(payload, separators=(",", ":"), default=str).encode()
+            ),
+        ]
+    )
     signature = hmac.new(
         _secret_bytes(secret), signing_input.encode("ascii"), hashlib.sha256
     ).digest()

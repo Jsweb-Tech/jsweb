@@ -177,8 +177,7 @@ def _load_sync():
         def to_dict(self):
             """Return a dict of the model's column values."""
             return {
-                c.key: getattr(self, c.key)
-                for c in inspect(self).mapper.column_attrs
+                c.key: getattr(self, c.key) for c in inspect(self).mapper.column_attrs
             }
 
     class AsyncModelBase(Base):
@@ -214,8 +213,7 @@ def _load_sync():
         def to_dict(self):
             """Return a dict of the model's column values."""
             return {
-                c.key: getattr(self, c.key)
-                for c in inspect(self).mapper.column_attrs
+                c.key: getattr(self, c.key) for c in inspect(self).mapper.column_attrs
             }
 
     globals().update(
@@ -402,8 +400,11 @@ def init_async_db(
                 "pip install aiosqlite"
             ) from exc
 
-    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-    from sqlalchemy.ext.asyncio import create_async_engine
+    from sqlalchemy.ext.asyncio import (
+        AsyncSession,
+        async_sessionmaker,
+        create_async_engine,
+    )
 
     pool_options = {
         "pool_size": pool_size,
@@ -432,8 +433,7 @@ def get_async_engine():
     """Return the async engine, or raise if ``init_async_db()`` was never called."""
     if _async_engine is None:
         raise RuntimeError(
-            "Async database engine is not initialized. "
-            "Call init_async_db() first."
+            "Async database engine is not initialized. " "Call init_async_db() first."
         )
     return _async_engine
 

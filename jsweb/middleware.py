@@ -378,8 +378,10 @@ class CORSMiddleware(Middleware):
             headers.append((b"access-control-allow-credentials", b"true"))
         if self.expose_headers:
             headers.append(
-                (b"access-control-expose-headers",
-                 ", ".join(self.expose_headers).encode())
+                (
+                    b"access-control-expose-headers",
+                    ", ".join(self.expose_headers).encode(),
+                )
             )
         return headers
 
@@ -403,24 +405,32 @@ class CORSMiddleware(Middleware):
                 return
             response_headers = self._cors_headers(origin)
             methods = (
-                requested if self.allow_all_methods
-                else ", ".join(self.allow_methods)
+                requested if self.allow_all_methods else ", ".join(self.allow_methods)
             )
-            response_headers.append(
-                (b"access-control-allow-methods", methods.encode()))
+            response_headers.append((b"access-control-allow-methods", methods.encode()))
             req_headers = headers.get("access-control-request-headers")
             if self.allow_all_headers and req_headers:
                 response_headers.append(
-                    (b"access-control-allow-headers", req_headers.encode()))
+                    (b"access-control-allow-headers", req_headers.encode())
+                )
             elif self.allow_headers:
                 response_headers.append(
-                    (b"access-control-allow-headers",
-                     ", ".join(self.allow_headers).encode()))
+                    (
+                        b"access-control-allow-headers",
+                        ", ".join(self.allow_headers).encode(),
+                    )
+                )
             response_headers.append(
-                (b"access-control-max-age", str(self.max_age).encode()))
+                (b"access-control-max-age", str(self.max_age).encode())
+            )
             response_headers.append((b"content-length", b"0"))
-            await send({"type": "http.response.start", "status": 200,
-                        "headers": response_headers})
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 200,
+                    "headers": response_headers,
+                }
+            )
             await send({"type": "http.response.body", "body": b""})
             return
 
@@ -465,18 +475,22 @@ class GZipMiddleware(Middleware):
                 if not message.get("more_body", False):
                     body = b"".join(chunks)
                     resp_headers = [
-                        (k, v) for k, v in start.get("headers", [])
+                        (k, v)
+                        for k, v in start.get("headers", [])
                         if k.lower() not in (b"content-length", b"content-encoding")
                     ]
                     if len(body) >= self.minimum_size:
                         body = gzip.compress(body, self.compresslevel)
                         resp_headers.append((b"content-encoding", b"gzip"))
                         resp_headers.append((b"vary", b"Accept-Encoding"))
-                    resp_headers.append(
-                        (b"content-length", str(len(body)).encode()))
-                    await send({"type": "http.response.start",
-                                "status": start["status"],
-                                "headers": resp_headers})
+                    resp_headers.append((b"content-length", str(len(body)).encode()))
+                    await send(
+                        {
+                            "type": "http.response.start",
+                            "status": start["status"],
+                            "headers": resp_headers,
+                        }
+                    )
                     await send({"type": "http.response.body", "body": body})
 
         await self.app(scope, receive, send_wrapper)
@@ -513,10 +527,16 @@ class TrustedHostMiddleware(Middleware):
             await self.app(scope, receive, send)
             return
         body = b"Invalid host header"
-        await send({"type": "http.response.start", "status": 400, "headers": [
-            (b"content-type", b"text/plain"),
-            (b"content-length", str(len(body)).encode()),
-        ]})
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 400,
+                "headers": [
+                    (b"content-type", b"text/plain"),
+                    (b"content-length", str(len(body)).encode()),
+                ],
+            }
+        )
         await send({"type": "http.response.body", "body": body})
 
 
@@ -533,7 +553,6 @@ class _FunctionMiddleware(Middleware):
             await self.app(scope, receive, send)
             return
         req = scope.get("jsweb.request")
-        sent = []
 
         async def call_next(request):
             captured = {}

@@ -64,8 +64,7 @@ def build_openapi(app, title=None, version=None, description=""):
             operation["deprecated"] = True
         if plan.openapi_params:
             operation["parameters"] = [
-                {**p, "schema": collect(dict(p["schema"]))}
-                for p in plan.openapi_params
+                {**p, "schema": collect(dict(p["schema"]))} for p in plan.openapi_params
             ]
         if plan.openapi_body is not None:
             body = dict(plan.openapi_body)

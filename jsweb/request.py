@@ -111,10 +111,14 @@ class Request:
             limit = MAX_REQUEST_BODY_SIZE
             config = getattr(self.app, "config", None)
             if config is not None:
-                limit = getattr(
-                    config, "MAX_REQUEST_BODY_SIZE",
-                    getattr(config, "MAX_CONTENT_LENGTH", limit),
-                ) or limit
+                limit = (
+                    getattr(
+                        config,
+                        "MAX_REQUEST_BODY_SIZE",
+                        getattr(config, "MAX_CONTENT_LENGTH", limit),
+                    )
+                    or limit
+                )
 
             async for chunk in self.stream():
                 chunk_size = len(chunk)

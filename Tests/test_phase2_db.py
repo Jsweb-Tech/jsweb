@@ -136,8 +136,7 @@ def test_import_and_serve_without_sqlalchemy_and_clear_db_error():
     package must all work; touching the DB must raise an ImportError
     telling the user to install jsweb[db].
     """
-    script = textwrap.dedent(
-        """
+    script = textwrap.dedent("""
         import asyncio
         import sys
 
@@ -211,8 +210,7 @@ def test_import_and_serve_without_sqlalchemy_and_clear_db_error():
                 print(f"CLEAR_ERROR_OK {label}")
             else:
                 raise AssertionError(f"{label} did not raise")
-        """
-    )
+        """)
     env = {**os.environ, "PYTHONPATH": str(REPO_ROOT)}
     result = subprocess.run(
         [sys.executable, "-c", script],
@@ -319,16 +317,12 @@ def test_async_session_crud_with_aiosqlite(tmp_path):
     Item = _async_model()
 
     async def scenario():
-        engine = database.init_async_db(
-            f"sqlite+aiosqlite:///{tmp_path / 'async.db'}"
-        )
+        engine = database.init_async_db(f"sqlite+aiosqlite:///{tmp_path / 'async.db'}")
         assert database.is_async_db_configured()
         try:
             async with engine.begin() as conn:
                 await conn.run_sync(
-                    lambda sync_conn: Item.__table__.create(
-                        sync_conn, checkfirst=True
-                    )
+                    lambda sync_conn: Item.__table__.create(sync_conn, checkfirst=True)
                 )
 
             # Create (commit happens on clean exit of get_async_session)

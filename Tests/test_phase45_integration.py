@@ -1,10 +1,16 @@
 """Phase 4/5 integration: app wiring for security, websockets, background,
 sessions, cache/ratelimit exports."""
+
 import types
 
 from jsweb import (
-    BackgroundTasks, JsWebApp, OAuth2PasswordBearer, Security, TestClient,
-    create_access_token, decode_token,
+    BackgroundTasks,
+    JsWebApp,
+    OAuth2PasswordBearer,
+    Security,
+    TestClient,
+    create_access_token,
+    decode_token,
 )
 
 

@@ -3,7 +3,7 @@
 import dataclasses
 import gzip
 import threading
-from typing import Annotated, List, Optional
+from typing import Annotated, Optional
 
 import pytest
 from pydantic import BaseModel
@@ -46,24 +46,30 @@ def client(app):
 
 # -- typed params ---------------------------------------------------------
 
+
 def test_typed_path_query_header_cookie(app, client):
     @app.get("/users/{uid}")
-    async def user(uid: int, q: str = "x",
-                   x_token: str = Header(default="none"),
-                   session: str = Cookie(default="anon")):
+    async def user(
+        uid: int,
+        q: str = "x",
+        x_token: str = Header(default="none"),
+        session: str = Cookie(default="anon"),
+    ):
         return {"id": uid, "q": q, "tok": x_token, "s": session}
 
-    r = client.get("/users/42?q=y", headers={"x-token": "abc"},
-                   cookies={"session": "s1"})
+    r = client.get(
+        "/users/42?q=y", headers={"x-token": "abc"}, cookies={"session": "s1"}
+    )
     assert r.status_code == 200
     assert r.json() == {"id": 42, "q": "y", "tok": "abc", "s": "s1"}
 
 
 def test_annotated_query_and_list(app, client):
     @app.get("/search")
-    async def search(tags: Annotated[List[str], Query()] = [],
-                     limit: Annotated[int, Query()] = 10):
-        return {"tags": tags, "limit": limit}
+    async def search(
+        tags: Annotated[list[str], Query()] = None, limit: Annotated[int, Query()] = 10
+    ):
+        return {"tags": tags or [], "limit": limit}
 
     r = client.get("/search?tags=a&tags=b&limit=3")
     assert r.json() == {"tags": ["a", "b"], "limit": 3}
@@ -118,8 +124,9 @@ def test_invalid_json_422_not_silent(app, client):
     async def create(item: Item):
         return item
 
-    r = client.post("/items", content=b"{not json",
-                    headers={"content-type": "application/json"})
+    r = client.post(
+        "/items", content=b"{not json", headers={"content-type": "application/json"}
+    )
     assert r.status_code == 422
 
 
@@ -161,6 +168,7 @@ def test_method_shortcuts_and_status(app, client):
 
 
 # -- dependency injection ---------------------------------------------------
+
 
 def test_di_subdeps_yield_and_cache(app, client):
     events = []
@@ -208,6 +216,7 @@ def test_di_typed_params_in_dependency(app, client):
 
 # -- exceptions -------------------------------------------------------------
 
+
 def test_http_exception_and_handlers(app, client):
     @app.get("/missing-thing")
     async def missing():
@@ -248,21 +257,27 @@ def test_custom_exception_handler(app, client):
 
 # -- middleware -------------------------------------------------------------
 
+
 def test_cors_preflight_and_simple(app, client):
     app.add_middleware(
-        CORSMiddleware, allow_origins=["https://example.com"],
-        allow_methods=["GET", "POST"], allow_headers=["x-token"],
+        CORSMiddleware,
+        allow_origins=["https://example.com"],
+        allow_methods=["GET", "POST"],
+        allow_headers=["x-token"],
     )
 
     @app.get("/data")
     async def data():
         return {"ok": True}
 
-    r = client.options("/data", headers={
-        "origin": "https://example.com",
-        "access-control-request-method": "POST",
-        "access-control-request-headers": "x-token",
-    })
+    r = client.options(
+        "/data",
+        headers={
+            "origin": "https://example.com",
+            "access-control-request-method": "POST",
+            "access-control-request-headers": "x-token",
+        },
+    )
     assert r.status_code == 200
     assert r.headers["access-control-allow-origin"] == "https://example.com"
     r = client.get("/data", headers={"origin": "https://example.com"})
@@ -284,7 +299,9 @@ def test_gzip_middleware(app, client):
 
 
 def test_trusted_host(app, client):
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["example.com", "*.example.com"])
+    app.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=["example.com", "*.example.com"]
+    )
 
     @app.get("/hi")
     async def hi():
@@ -310,6 +327,7 @@ def test_function_middleware(app, client):
 
 
 # -- lifespan / sync threadpool ---------------------------------------------
+
 
 def test_lifespan_and_events(app):
     events = []
@@ -346,6 +364,7 @@ def test_sync_handler_runs_in_threadpool(app, client):
 
 
 # -- OpenAPI ----------------------------------------------------------------
+
 
 def test_openapi_signature_driven(app, client):
     @app.get("/users/{uid}", tags=["users"], response_model=ItemOut)
@@ -390,6 +409,7 @@ def test_setup_openapi_docs_serves_spec(app, client):
 
 # -- security hardening -------------------------------------------------------
 
+
 class _Cfg:
     SECRET_KEY = "test-secret"
 
@@ -409,8 +429,7 @@ def test_csrf_on_by_default_for_cookie_routes():
     assert client.post("/submit", json={}).status_code == 403
     assert client.post("/api/token", json={}).status_code == 200
     # Bearer-token API clients are not cookie-authenticated: exempt.
-    r = client.post("/submit", json={},
-                    headers={"authorization": "Bearer abc"})
+    r = client.post("/submit", json={}, headers={"authorization": "Bearer abc"})
     assert r.status_code == 200
 
 

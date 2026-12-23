@@ -85,7 +85,7 @@ pip install "jsweb[cache]"   # Redis-backed cache
 pip install "jsweb[db,fast,cache]"
 ```
 
-Requires Python 3.8+ (3.10+ recommended; `Annotated[...]` examples need 3.9+).
+Requires Python 3.10+.
 
 ## Quickstart
 

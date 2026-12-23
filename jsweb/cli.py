@@ -76,6 +76,7 @@ def _create_engine():
         raise ImportError(_DB_EXTRA_MSG) from exc
     return create_engine
 
+
 JSWEB_DIR = os.path.dirname(__file__)
 PROJECT_TEMPLATES_DIR = os.path.join(JSWEB_DIR, "project_templates")
 HTML_TEMPLATES_DIR = os.path.join(JSWEB_DIR, "templates")

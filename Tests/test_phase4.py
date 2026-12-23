@@ -66,6 +66,7 @@ def basic_header(user="jones", password="hunter2"):
 
 # -- HTTPBasic -------------------------------------------------------------
 
+
 def test_http_basic_ok(app, client):
     @app.get("/basic")
     async def basic(creds=Depends(HTTPBasic())):
@@ -95,11 +96,14 @@ def test_http_basic_missing_401_challenge(app, client):
     assert r.headers["www-authenticate"] == 'Basic realm="members"'
 
 
-@pytest.mark.parametrize("header", [
-    "Bearer abc",                       # wrong scheme
-    "Basic !!!not-base64!!!",           # malformed base64
-    "Basic " + base64.b64encode(b"nocolon").decode(),
-])
+@pytest.mark.parametrize(
+    "header",
+    [
+        "Bearer abc",  # wrong scheme
+        "Basic !!!not-base64!!!",  # malformed base64
+        "Basic " + base64.b64encode(b"nocolon").decode(),
+    ],
+)
 def test_http_basic_invalid_401(app, client, header):
     @app.get("/basic")
     async def basic(creds=Depends(HTTPBasic())):
@@ -116,12 +120,11 @@ def test_http_basic_auto_error_false(app, client):
         return {"user": creds.username if creds else None}
 
     assert client.get("/maybe").json() == {"user": None}
-    assert client.get("/maybe", headers=basic_header()).json() == {
-        "user": "jones"
-    }
+    assert client.get("/maybe", headers=basic_header()).json() == {"user": "jones"}
 
 
 # -- HTTPBearer --------------------------------------------------------------
+
 
 def test_http_bearer_ok_annotated(app, client):
     from jsweb.security_deps import HTTPAuthorizationCredentials
@@ -159,6 +162,7 @@ def test_http_bearer_auto_error_false(app, client):
 
 
 # -- API keys ------------------------------------------------------------------
+
 
 def test_api_key_header(app, client):
     @app.get("/key")
@@ -208,6 +212,7 @@ def test_api_key_auto_error_false(app, client):
 
 # -- OAuth2 + OpenAPI schemes ----------------------------------------------------
 
+
 def test_oauth2_password_bearer(app, client):
     oauth2 = OAuth2PasswordBearer(tokenUrl="/token")
 
@@ -230,18 +235,22 @@ def test_oauth2_requires_token_url():
 def test_openapi_schemes():
     assert HTTPBasic().openapi_scheme() == {"type": "http", "scheme": "basic"}
     assert HTTPBearer(bearerFormat="JWT").openapi_scheme() == {
-        "type": "http", "scheme": "bearer", "bearerFormat": "JWT",
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
     }
     assert APIKeyHeader().openapi_scheme() == {
-        "type": "apiKey", "in": "header", "name": "X-API-Key",
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
     }
     assert APIKeyQuery(name="key").openapi_scheme() == {
-        "type": "apiKey", "in": "query", "name": "key",
+        "type": "apiKey",
+        "in": "query",
+        "name": "key",
     }
     assert APIKeyCookie().openapi_scheme()["in"] == "cookie"
-    oauth2 = OAuth2PasswordBearer(
-        tokenUrl="/token", scopes=["read", "write"]
-    )
+    oauth2 = OAuth2PasswordBearer(tokenUrl="/token", scopes=["read", "write"])
     assert oauth2.openapi_scheme() == {
         "type": "oauth2",
         "flows": {
@@ -257,19 +266,20 @@ def test_openapi_schemes():
 
 # -- Security() with scopes -------------------------------------------------------
 
+
 def _scoped_app(app):
     oauth2 = OAuth2PasswordBearer(
         tokenUrl="/token", scopes={"read": "read items", "write": "write"}
     )
 
-    async def current_user(security_scopes: SecurityScopes,
-                           token=Depends(oauth2)):
+    async def current_user(security_scopes: SecurityScopes, token=Depends(oauth2)):
         payload = decode_token(token, SECRET)
         have = payload.get("scope", "").split()
         for scope in security_scopes.scopes:
             if scope not in have:
                 raise HTTPException(
-                    403, "Not enough permissions",
+                    403,
+                    "Not enough permissions",
                     headers={"WWW-Authenticate": "Bearer"},
                 )
         return payload["sub"]
@@ -346,6 +356,7 @@ def test_collect_openapi_security_plain_depends_and_collision(app):
 
 # -- JWT ---------------------------------------------------------------------------
 
+
 def test_jwt_roundtrip_and_claims():
     data = {"sub": "jones", "scope": "read"}
     token = create_access_token(data, SECRET, expires_minutes=30)
@@ -357,8 +368,9 @@ def test_jwt_roundtrip_and_claims():
 
 
 def test_jwt_expires_delta_and_no_expiry():
-    token = create_access_token({"sub": "x"}, SECRET,
-                                expires_delta=timedelta(minutes=5))
+    token = create_access_token(
+        {"sub": "x"}, SECRET, expires_delta=timedelta(minutes=5)
+    )
     payload = decode_token(token, SECRET)
     assert payload["exp"] - payload["iat"] == 300
     token = create_access_token({"sub": "x"}, SECRET, expires_minutes=None)
@@ -372,17 +384,20 @@ def test_jwt_expired():
     assert excinfo.value.status_code == 401
     assert "expired" in excinfo.value.detail
     # Leeway rescues a just-expired token.
-    token = create_access_token({"sub": "x"}, SECRET,
-                                expires_minutes=-10 / 60)
+    token = create_access_token({"sub": "x"}, SECRET, expires_minutes=-10 / 60)
     assert decode_token(token, SECRET, leeway=60)["sub"] == "x"
 
 
 def test_jwt_tampered_and_wrong_secret():
     token = create_access_token({"sub": "jones"}, SECRET)
     head, payload, sig = token.split(".")
-    forged_payload = base64.urlsafe_b64encode(
-        jsonlib.dumps({"sub": "admin", "exp": 9999999999}).encode()
-    ).rstrip(b"=").decode()
+    forged_payload = (
+        base64.urlsafe_b64encode(
+            jsonlib.dumps({"sub": "admin", "exp": 9999999999}).encode()
+        )
+        .rstrip(b"=")
+        .decode()
+    )
     with pytest.raises(JWTError):
         decode_token(f"{head}.{forged_payload}.{sig}", SECRET)
     with pytest.raises(JWTError):
@@ -393,9 +408,9 @@ def test_jwt_tampered_and_wrong_secret():
 
 def _craft_token(header, payload, signature=b""):
     def enc(obj):
-        return base64.urlsafe_b64encode(
-            jsonlib.dumps(obj).encode()
-        ).rstrip(b"=").decode()
+        return (
+            base64.urlsafe_b64encode(jsonlib.dumps(obj).encode()).rstrip(b"=").decode()
+        )
 
     sig = base64.urlsafe_b64encode(signature).rstrip(b"=").decode()
     return f"{enc(header)}.{enc(payload)}.{sig}"
@@ -420,9 +435,7 @@ def test_jwt_malformed():
 
 
 def test_jwt_nbf_future():
-    token = create_access_token(
-        {"sub": "x", "nbf": int(time.time()) + 3600}, SECRET
-    )
+    token = create_access_token({"sub": "x", "nbf": int(time.time()) + 3600}, SECRET)
     with pytest.raises(JWTError):
         decode_token(token, SECRET)
 
@@ -451,6 +464,7 @@ def test_jwt_error_is_http_401(app, client):
 
 # -- Signed sessions -----------------------------------------------------------------
 
+
 def test_session_roundtrip():
     value = encode_session({"uid": 42, "theme": "dark"}, SECRET)
     assert decode_session(value, SECRET) == {"uid": 42, "theme": "dark"}
@@ -459,9 +473,13 @@ def test_session_roundtrip():
 def test_session_tamper_and_garbage():
     value = encode_session({"uid": 42}, SECRET)
     segment, sig = value.split(".")
-    forged = base64.urlsafe_b64encode(
-        jsonlib.dumps({"d": {"uid": 1}, "iat": int(time.time())}).encode()
-    ).rstrip(b"=").decode()
+    forged = (
+        base64.urlsafe_b64encode(
+            jsonlib.dumps({"d": {"uid": 1}, "iat": int(time.time())}).encode()
+        )
+        .rstrip(b"=")
+        .decode()
+    )
     assert decode_session(f"{forged}.{sig}", SECRET) is None
     assert decode_session(value, "wrong-secret") is None
     assert decode_session("garbage", SECRET) is None
@@ -482,8 +500,7 @@ def test_session_cookie_route_roundtrip(app, client):
     @app.get("/login")
     async def login():
         resp = JSONResponse({"ok": True})
-        resp.set_cookie("session", encode_session({"uid": 7}, SECRET),
-                        httponly=True)
+        resp.set_cookie("session", encode_session({"uid": 7}, SECRET), httponly=True)
         return resp
 
     @app.get("/whoami")
@@ -497,6 +514,7 @@ def test_session_cookie_route_roundtrip(app, client):
 
 
 # -- Background tasks ------------------------------------------------------------------
+
 
 def test_background_order_sync_and_async():
     events = []
@@ -545,6 +563,7 @@ def test_background_task_single_and_async_callable_instance():
 
 # -- Streaming ---------------------------------------------------------------------------
 
+
 def test_streaming_async_generator(app, client):
     @app.get("/stream")
     async def stream():
@@ -553,8 +572,9 @@ def test_streaming_async_generator(app, client):
             yield b"b"
             yield "c"
 
-        return StreamingResponse(gen(), media_type="text/plain",
-                                 headers={"X-Test": "1"})
+        return StreamingResponse(
+            gen(), media_type="text/plain", headers={"X-Test": "1"}
+        )
 
     r = client.get("/stream")
     assert r.status_code == 200
@@ -605,6 +625,7 @@ def test_streaming_bad_chunk_type():
 
 
 # -- FileResponse ---------------------------------------------------------------------------
+
 
 @pytest.fixture()
 def sample_file(tmp_path):
@@ -674,9 +695,11 @@ def test_file_response_etag_304_and_head(app, client, sample_file):
     async def send(message):
         sent.append(message)
 
-    asyncio.run(FileResponse(sample_file)(
-        {"type": "http", "method": "HEAD", "headers": []}, receive, send
-    ))
+    asyncio.run(
+        FileResponse(sample_file)(
+            {"type": "http", "method": "HEAD", "headers": []}, receive, send
+        )
+    )
     assert sent[0]["status"] == 200
     headers = {k.decode(): v.decode() for k, v in sent[0]["headers"]}
     assert headers["content-length"] == "16"
@@ -691,6 +714,7 @@ def test_file_response_missing_and_directory(tmp_path):
 
 
 # -- SSE --------------------------------------------------------------------------------------
+
 
 def test_format_sse():
     assert format_sse("hello") == "data: hello\n\n"
@@ -716,26 +740,30 @@ def test_event_source_response(app, client):
     assert r.headers["content-type"] == "text/event-stream"
     assert r.headers["cache-control"] == "no-cache"
     assert r.text == (
-        'event: tick\ndata: {"n": 1}\n\n'
-        "data: plain\n\n"
-        'data: {"n": 2}\n\n'
+        'event: tick\ndata: {"n": 1}\n\n' "data: plain\n\n" 'data: {"n": 2}\n\n'
     )
 
 
 # -- WebSockets (direct ASGI) -------------------------------------------------------------------
 
-def run_ws(handler, messages, path_params=None, headers=None,
-           query_string=b"token=abc&x=1&x=2"):
+
+def run_ws(
+    handler, messages, path_params=None, headers=None, query_string=b"token=abc&x=1&x=2"
+):
     scope = {
         "type": "websocket",
         "scheme": "ws",
         "path": "/ws/room1",
         "query_string": query_string,
-        "headers": headers if headers is not None else [
-            (b"host", b"testserver"),
-            (b"authorization", b"Bearer tok123"),
-            (b"cookie", b"session=s1; theme=dark"),
-        ],
+        "headers": (
+            headers
+            if headers is not None
+            else [
+                (b"host", b"testserver"),
+                (b"authorization", b"Bearer tok123"),
+                (b"cookie", b"session=s1; theme=dark"),
+            ]
+        ),
         "client": ("1.2.3.4", 1234),
         "server": ("testserver", 80),
         "subprotocols": ["chat"],
@@ -751,8 +779,7 @@ def run_ws(handler, messages, path_params=None, headers=None,
     async def send(message):
         sent.append(message)
 
-    ws = WebSocket(scope, receive, send,
-                   path_params=path_params or {"room": "room1"})
+    ws = WebSocket(scope, receive, send, path_params=path_params or {"room": "room1"})
     asyncio.run(handler(ws))
     return ws, sent
 
@@ -768,13 +795,18 @@ def test_websocket_echo_text_json_bytes():
         await ws.send_bytes(raw.upper())
         await ws.close(code=1001)
 
-    ws, sent = run_ws(handler, [
-        {"type": "websocket.receive", "text": "hello"},
-        {"type": "websocket.receive", "text": '{"n": 1}'},
-        {"type": "websocket.receive", "bytes": b"abc"},
-    ])
+    ws, sent = run_ws(
+        handler,
+        [
+            {"type": "websocket.receive", "text": "hello"},
+            {"type": "websocket.receive", "text": '{"n": 1}'},
+            {"type": "websocket.receive", "bytes": b"abc"},
+        ],
+    )
     assert sent[0] == {
-        "type": "websocket.accept", "subprotocol": None, "headers": [],
+        "type": "websocket.accept",
+        "subprotocol": None,
+        "headers": [],
     }
     assert sent[1] == {"type": "websocket.send", "text": "echo:hello"}
     assert sent[2] == {"type": "websocket.send", "text": '{"got":{"n":1}}'}
@@ -824,10 +856,13 @@ def test_websocket_disconnect_raises_with_code():
         except WebSocketDisconnect as exc:
             codes.append(exc.code)
 
-    run_ws(handler, [
-        {"type": "websocket.receive", "text": "hi"},
-        {"type": "websocket.disconnect", "code": 1006},
-    ])
+    run_ws(
+        handler,
+        [
+            {"type": "websocket.receive", "text": "hi"},
+            {"type": "websocket.disconnect", "code": 1006},
+        ],
+    )
     assert codes == [1006]
 
 
@@ -839,11 +874,14 @@ def test_websocket_iter_text_ends_on_disconnect():
         async for text in ws.iter_text():
             received.append(text)
 
-    run_ws(handler, [
-        {"type": "websocket.receive", "text": "a"},
-        {"type": "websocket.receive", "text": "b"},
-        {"type": "websocket.disconnect", "code": 1000},
-    ])
+    run_ws(
+        handler,
+        [
+            {"type": "websocket.receive", "text": "a"},
+            {"type": "websocket.receive", "text": "b"},
+            {"type": "websocket.disconnect", "code": 1000},
+        ],
+    )
     assert received == ["a", "b"]
 
 
@@ -852,9 +890,13 @@ def test_websocket_close_before_accept_rejects():
         await ws.close(code=4401, reason="unauthorized")
 
     ws, sent = run_ws(handler, [])
-    assert sent == [{
-        "type": "websocket.close", "code": 4401, "reason": "unauthorized",
-    }]
+    assert sent == [
+        {
+            "type": "websocket.close",
+            "code": 4401,
+            "reason": "unauthorized",
+        }
+    ]
     assert ws.closed
 
 

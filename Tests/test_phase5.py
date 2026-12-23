@@ -40,6 +40,7 @@ def client(app):
 
 # -- MemoryCache -------------------------------------------------------------
 
+
 async def test_memory_cache_roundtrip_and_delete_clear():
     store = MemoryCache()
     assert await store.get("missing") is None
@@ -89,11 +90,12 @@ def test_memory_cache_rejects_bad_maxsize():
 
 # -- RedisCache ---------------------------------------------------------------
 
+
 def test_redis_cache_missing_package_error(monkeypatch):
     # Simulate redis being absent even on machines where it is installed.
     monkeypatch.setitem(sys.modules, "redis", None)
     monkeypatch.setitem(sys.modules, "redis.asyncio", None)
-    with pytest.raises(ImportError, match=r'jsweb\[cache\]'):
+    with pytest.raises(ImportError, match=r"jsweb\[cache\]"):
         RedisCache()
 
 
@@ -144,6 +146,7 @@ async def test_redis_cache_with_fake_client():
 
 
 # -- @cache decorator: plain functions ----------------------------------------
+
 
 async def test_cache_decorator_async_function():
     calls = {"n": 0}
@@ -217,6 +220,7 @@ async def test_cache_decorator_shared_backend_and_prefix():
 
 def test_cache_sync_function_with_async_backend_raises():
     with pytest.raises(TypeError, match="async"):
+
         @cache(backend=RedisCache(client=_FakeRedis()))
         def handler():
             return {}
@@ -236,6 +240,7 @@ async def test_cache_decorator_uncacheable_return_passes_through():
 
 
 # -- @cache decorator: route handlers ------------------------------------------
+
 
 def test_cache_handler_dict_return_keyed_by_path_and_query(app, client):
     calls = {"n": 0}
@@ -264,8 +269,7 @@ def test_cache_handler_typed_params_signature_preserved(app, client):
         calls["n"] += 1
         return {"id": uid, "q": q, "calls": calls["n"]}
 
-    assert client.get("/users/42?q=y").json() == {
-        "id": 42, "q": "y", "calls": 1}
+    assert client.get("/users/42?q=y").json() == {"id": 42, "q": "y", "calls": 1}
     assert client.get("/users/42?q=y").json()["calls"] == 1
     assert client.get("/users/42?q=z").json()["calls"] == 2
 
@@ -277,8 +281,9 @@ def test_cache_handler_response_return(app, client):
     @cache(ttl=60)
     async def made(req):
         calls["n"] += 1
-        return JSONResponse({"calls": calls["n"]}, status_code=201,
-                            headers={"x-made": "yes"})
+        return JSONResponse(
+            {"calls": calls["n"]}, status_code=201, headers={"x-made": "yes"}
+        )
 
     r1 = client.get("/made")
     r2 = client.get("/made")
@@ -317,6 +322,7 @@ def test_cache_handler_post_never_cached(app, client):
 
 # -- ETag ----------------------------------------------------------------------
 
+
 def test_generate_etag():
     etag = generate_etag(b"hello")
     assert etag.startswith('"') and etag.endswith('"')
@@ -342,10 +348,8 @@ def test_etag_middleware_304(app, client):
     assert r2.headers["etag"] == etag
 
     # Weak validator and wildcard also match.
-    assert client.get(
-        "/doc", headers={"if-none-match": f"W/{etag}"}).status_code == 304
-    assert client.get(
-        "/doc", headers={"if-none-match": "*"}).status_code == 304
+    assert client.get("/doc", headers={"if-none-match": f"W/{etag}"}).status_code == 304
+    assert client.get("/doc", headers={"if-none-match": "*"}).status_code == 304
 
     r3 = client.get("/doc", headers={"if-none-match": '"stale"'})
     assert r3.status_code == 200
@@ -365,6 +369,7 @@ def test_etag_middleware_skips_post(app, client):
 
 
 # -- Rate limiting --------------------------------------------------------------
+
 
 def test_rate_limit_middleware_429_and_headers(app, client):
     app.add_middleware(RateLimitMiddleware, requests=3, window=60)
@@ -408,8 +413,7 @@ def test_rate_limit_middleware_key_func(app, client):
         headers = {k.decode(): v.decode() for k, v in scope["headers"]}
         return headers.get("x-api-key", "anon")
 
-    app.add_middleware(RateLimitMiddleware, requests=1, window=60,
-                       key_func=by_api_key)
+    app.add_middleware(RateLimitMiddleware, requests=1, window=60, key_func=by_api_key)
 
     @app.get("/ping")
     async def ping(req):
@@ -456,6 +460,7 @@ def test_rate_limit_validation():
 
 
 # -- Observability ---------------------------------------------------------------
+
 
 def test_request_id_generated_and_on_request(app, client):
     app.add_middleware(RequestIDMiddleware)
@@ -505,8 +510,7 @@ def test_access_log_json_line(app, client, caplog):
     with caplog.at_level(logging.INFO, logger="jsweb.access"):
         r = client.get("/logged", headers={"x-request-id": "req-42"})
     assert r.status_code == 200
-    lines = [rec.message for rec in caplog.records
-             if rec.name == "jsweb.access"]
+    lines = [rec.message for rec in caplog.records if rec.name == "jsweb.access"]
     assert len(lines) == 1
     entry = json.loads(lines[0])
     assert entry["method"] == "GET"
@@ -549,6 +553,5 @@ def test_phase5_middleware_stack_together(app, client):
     assert r.headers["x-request-id"]
     assert r.headers["x-ratelimit-limit"] == "10"
     etag = r.headers["etag"]
-    assert client.get(
-        "/stack", headers={"if-none-match": etag}).status_code == 304
+    assert client.get("/stack", headers={"if-none-match": etag}).status_code == 304
     assert client.get("/healthz").json() == {"status": "ok"}

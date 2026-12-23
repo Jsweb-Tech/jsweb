@@ -25,7 +25,7 @@ __all__ = ["TestClient"]
 class _Response:
     def __init__(self, status_code, headers, body):
         self.status_code = status_code
-        self.headers = headers          # dict, lower-cased keys
+        self.headers = headers  # dict, lower-cased keys
         self.content = body
         self.text = body.decode("utf-8", "replace")
 
@@ -63,9 +63,7 @@ class TestClient:
         async def send(message):
             sent.append(message)
 
-        self._lifespan_task = self._loop.create_task(
-            self.app(scope, receive, send)
-        )
+        self._lifespan_task = self._loop.create_task(self.app(scope, receive, send))
         self._loop.run_until_complete(
             self._lifespan_queue.put({"type": "lifespan.startup"})
         )
@@ -94,8 +92,18 @@ class TestClient:
         return False
 
     # -- requests ---------------------------------------------------------
-    def request(self, method, url, *, params=None, json=None, data=None,
-                headers=None, cookies=None, content=None):
+    def request(
+        self,
+        method,
+        url,
+        *,
+        params=None,
+        json=None,
+        data=None,
+        headers=None,
+        cookies=None,
+        content=None,
+    ):
         split = urlsplit(url)
         path = split.path or "/"
         query = split.query
@@ -199,9 +207,9 @@ class TestClient:
     def websocket_connect(self, url, headers=None, cookies=None):
         """Context manager for testing @app.websocket routes::
 
-            with client.websocket_connect("/ws") as ws:
-                ws.send_text("hi")
-                assert ws.receive_text() == "echo: hi"
+        with client.websocket_connect("/ws") as ws:
+            ws.send_text("hi")
+            assert ws.receive_text() == "echo: hi"
         """
         return _WebSocketTestSession(self, url, headers, cookies)
 
@@ -219,6 +227,7 @@ class _WebSocketTestSession:
         self._cookies = cookies
         self._closed = False
         import queue as _queue
+
         self._to_app = _queue.Queue()
         self._from_app = _queue.Queue()
 
@@ -234,12 +243,17 @@ class _WebSocketTestSession:
         if jar:
             hdrs["cookie"] = "; ".join(f"{k}={v}" for k, v in jar.items())
         scope = {
-            "type": "websocket", "asgi": {"version": "3.0"},
-            "http_version": "1.1", "scheme": "ws",
-            "path": split.path or "/", "raw_path": (split.path or "/").encode(),
-            "query_string": split.query.encode(), "root_path": "",
+            "type": "websocket",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "scheme": "ws",
+            "path": split.path or "/",
+            "raw_path": (split.path or "/").encode(),
+            "query_string": split.query.encode(),
+            "root_path": "",
             "headers": [(k.encode(), str(v).encode()) for k, v in hdrs.items()],
-            "client": ("testclient", 50000), "server": ("testserver", 80),
+            "client": ("testclient", 50000),
+            "server": ("testserver", 80),
             "subprotocols": [],
         }
         self._to_app.put({"type": "websocket.connect"})

@@ -64,6 +64,7 @@ _ENVELOPE = "__jsweb_cache__"
 # Backends
 # ---------------------------------------------------------------------------
 
+
 class MemoryCache:
     """In-process LRU cache with TTL expiry.
 
@@ -170,8 +171,9 @@ class RedisCache:
 
     supports_sync = False
 
-    def __init__(self, url="redis://localhost:6379/0", default_ttl=60,
-                 key_prefix="", client=None):
+    def __init__(
+        self, url="redis://localhost:6379/0", default_ttl=60, key_prefix="", client=None
+    ):
         self.url = url
         self.default_ttl = default_ttl
         self.key_prefix = key_prefix
@@ -246,6 +248,7 @@ class RedisCache:
 # @cache decorator
 # ---------------------------------------------------------------------------
 
+
 def _is_request_like(obj):
     return (
         obj is not None
@@ -284,7 +287,7 @@ def _request_target(req):
             query = urlencode(sorted(query_multi.items()), doseq=True)
         elif getattr(req, "query", None):
             query = urlencode(sorted(req.query.items()), doseq=True)
-    method = (getattr(req, "method", None) or scope.get("method") or "GET")
+    method = getattr(req, "method", None) or scope.get("method") or "GET"
     return method.upper(), path, query
 
 
@@ -310,9 +313,7 @@ def _make_key(prefix, args, kwargs):
             ).hexdigest()
             key += f"#{digest}"
         return key
-    digest = hashlib.sha256(
-        _stable_repr((args, kwargs)).encode()
-    ).hexdigest()
+    digest = hashlib.sha256(_stable_repr((args, kwargs)).encode()).hexdigest()
     return f"{prefix}:{digest}"
 
 
@@ -347,8 +348,7 @@ def _encode_result(result):
     try:
         json.dumps(result)
     except (TypeError, ValueError):
-        logger.debug("cache: return value is not JSON-serialisable; "
-                     "skipping cache")
+        logger.debug("cache: return value is not JSON-serialisable; " "skipping cache")
         return None
     # Deep-copy so later mutation of the returned object cannot
     # poison the cached entry (matters for MemoryCache).
@@ -410,6 +410,7 @@ def cache(ttl=60, key_prefix="", backend=None):
         prefix = key_prefix or f"{func.__module__}.{func.__qualname__}"
 
         if inspect.iscoroutinefunction(func):
+
             @functools.wraps(func)
             async def wrapper(*args, **kwargs):
                 if not _cacheable_call(args, kwargs):
@@ -423,6 +424,7 @@ def cache(ttl=60, key_prefix="", backend=None):
                 if envelope is not None:
                     await store.set(key, envelope, ttl=ttl)
                 return result
+
         else:
             if not getattr(store, "supports_sync", False):
                 raise TypeError(
@@ -455,6 +457,7 @@ def cache(ttl=60, key_prefix="", backend=None):
 # ---------------------------------------------------------------------------
 # ETag
 # ---------------------------------------------------------------------------
+
 
 def generate_etag(body):
     """Return a strong ETag (quoted SHA-256 hex) for ``body`` bytes."""
@@ -489,8 +492,14 @@ class ETagMiddleware:
         app.add_middleware(ETagMiddleware)
     """
 
-    _KEEP_ON_304 = {b"cache-control", b"content-location", b"date",
-                    b"expires", b"vary", b"set-cookie"}
+    _KEEP_ON_304 = {
+        b"cache-control",
+        b"content-location",
+        b"date",
+        b"expires",
+        b"vary",
+        b"set-cookie",
+    }
 
     def __init__(self, app):
         self.app = app
@@ -501,8 +510,7 @@ class ETagMiddleware:
             return
 
         request_headers = {
-            k.decode().lower(): v.decode()
-            for k, v in scope.get("headers", [])
+            k.decode().lower(): v.decode() for k, v in scope.get("headers", [])
         }
         if_none_match = request_headers.get("if-none-match")
 
@@ -516,8 +524,7 @@ class ETagMiddleware:
             elif message["type"] == "http.response.body":
                 chunks.append(message.get("body", b""))
                 if not message.get("more_body", False):
-                    await self._respond(send, start, b"".join(chunks),
-                                        if_none_match)
+                    await self._respond(send, start, b"".join(chunks), if_none_match)
 
         await self.app(scope, receive, send_wrapper)
 
@@ -527,9 +534,8 @@ class ETagMiddleware:
         header_map = dict(headers)
         etag = header_map.get(b"etag", b"").decode() or None
 
-        taggable = (
-            status == 200
-            and b"no-store" not in header_map.get(b"cache-control", b"")
+        taggable = status == 200 and b"no-store" not in header_map.get(
+            b"cache-control", b""
         )
         if etag is None and taggable:
             etag = generate_etag(body)
@@ -543,13 +549,13 @@ class ETagMiddleware:
         ):
             kept = [(k, v) for k, v in headers if k in self._KEEP_ON_304]
             kept.append((b"etag", etag.encode()))
-            await send({"type": "http.response.start", "status": 304,
-                        "headers": kept})
+            await send({"type": "http.response.start", "status": 304, "headers": kept})
             await send({"type": "http.response.body", "body": b""})
             return
 
-        await send({"type": "http.response.start", "status": status,
-                    "headers": headers})
+        await send(
+            {"type": "http.response.start", "status": status, "headers": headers}
+        )
         await send({"type": "http.response.body", "body": body})
 
 

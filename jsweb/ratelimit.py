@@ -90,8 +90,7 @@ class _SlidingWindowLimiter:
 
     def _sweep(self, cutoff):
         stale = [
-            key for key, hits in self._hits.items()
-            if not hits or hits[-1] <= cutoff
+            key for key, hits in self._hits.items() if not hits or hits[-1] <= cutoff
         ]
         for key in stale:
             del self._hits[key]
@@ -149,26 +148,23 @@ class RateLimitMiddleware:
             await self.app(scope, receive, send)
             return
 
-        allowed, remaining, reset, retry = self.limiter.check(
-            await self._key(scope)
-        )
+        allowed, remaining, reset, retry = self.limiter.check(await self._key(scope))
         headers = _rate_headers(self.requests, remaining, reset, retry)
 
         if not allowed:
             body = json.dumps({"detail": "Too Many Requests"}).encode()
-            raw = [(b"content-type", b"application/json"),
-                   (b"content-length", str(len(body)).encode())]
+            raw = [
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body)).encode()),
+            ]
             raw += [(k.encode(), v.encode()) for k, v in headers.items()]
-            await send({"type": "http.response.start", "status": 429,
-                        "headers": raw})
+            await send({"type": "http.response.start", "status": 429, "headers": raw})
             await send({"type": "http.response.body", "body": body})
             return
 
         async def send_wrapper(message):
             if message["type"] == "http.response.start":
-                existing = {
-                    k.decode().lower() for k, _ in message.get("headers", [])
-                }
+                existing = {k.decode().lower() for k, _ in message.get("headers", [])}
                 extra = [
                     (k.encode(), v.encode())
                     for k, v in headers.items()
@@ -216,9 +212,7 @@ def rate_limit(requests=100, window=60, key_func=None):
             return "global"
 
         def guard(args, kwargs):
-            allowed, remaining, reset, retry = limiter.check(
-                key_for(args, kwargs)
-            )
+            allowed, remaining, reset, retry = limiter.check(key_for(args, kwargs))
             if not allowed:
                 raise HTTPException(
                     429,
@@ -227,11 +221,14 @@ def rate_limit(requests=100, window=60, key_func=None):
                 )
 
         if inspect.iscoroutinefunction(func):
+
             @functools.wraps(func)
             async def wrapper(*args, **kwargs):
                 guard(args, kwargs)
                 return await func(*args, **kwargs)
+
         else:
+
             @functools.wraps(func)
             def wrapper(*args, **kwargs):
                 guard(args, kwargs)

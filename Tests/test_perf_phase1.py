@@ -88,9 +88,7 @@ def test_many_dynamic_routes_resolve_correctly():
     for i in range(100):
         h = _handler(f"section{i}")
         handlers[i] = h
-        router.add_route(
-            f"/section{i}/<int:item_id>", h, endpoint=f"section{i}"
-        )
+        router.add_route(f"/section{i}/<int:item_id>", h, endpoint=f"section{i}")
     handler, params = router.resolve("/section99/7", "GET")
     assert handler is handlers[99]
     assert params == {"item_id": 7}

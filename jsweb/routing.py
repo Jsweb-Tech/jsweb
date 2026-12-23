@@ -118,8 +118,9 @@ def _path_converter(value: str) -> str | None:
 def _normalize_path(path: str) -> str:
     """Accept FastAPI ``{uid}`` / ``{uid:int}`` and bare ``<uid>`` syntax,
     normalising everything to JsWeb ``<type:name>`` converters."""
-    path = re.sub(r"\{(\w+)(?::(\w+))?\}",
-                  lambda m: f"<{m.group(2) or 'str'}:{m.group(1)}>", path)
+    path = re.sub(
+        r"\{(\w+)(?::(\w+))?\}", lambda m: f"<{m.group(2) or 'str'}:{m.group(1)}>", path
+    )
     path = re.sub(r"<(\w+)>", r"<str:\1>", path)
     return path
 

@@ -72,7 +72,8 @@ class RequestIDMiddleware:
         async def send_wrapper(message):
             if message["type"] == "http.response.start":
                 headers = [
-                    (k, v) for k, v in message.get("headers", [])
+                    (k, v)
+                    for k, v in message.get("headers", [])
                     if k.decode().lower() != self.header_name
                 ]
                 headers.append(header)
@@ -132,13 +133,15 @@ class AccessLogMiddleware:
             duration_ms = round((time.perf_counter() - started) * 1000, 3)
             self.logger.log(
                 self.level,
-                json.dumps({
-                    "method": scope.get("method"),
-                    "path": scope.get("path"),
-                    "status": status,
-                    "duration_ms": duration_ms,
-                    "request_id": scope.get("request_id"),
-                }),
+                json.dumps(
+                    {
+                        "method": scope.get("method"),
+                        "path": scope.get("path"),
+                        "status": status,
+                        "duration_ms": duration_ms,
+                        "request_id": scope.get("request_id"),
+                    }
+                ),
             )
 
 

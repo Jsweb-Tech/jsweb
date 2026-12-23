@@ -99,7 +99,6 @@ class Blueprint:
 
         return decorator
 
-
     # FastAPI-style method shortcuts
     def get(self, path, **options):
         return self.route(path, ["GET"], **options)
