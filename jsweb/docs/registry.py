@@ -52,6 +52,7 @@ class RouteMetadata:
     handler: Callable
     path: str = ""
     method: str = ""
+    methods: list[str] = dataclass_field(default_factory=list)
     endpoint: str = ""
 
     # OpenAPI operation fields

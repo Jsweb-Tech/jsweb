@@ -9,6 +9,32 @@ from jinja2 import Environment, FileSystemLoader, TemplateNotFound, select_autoe
 
 logger = logging.getLogger(__name__)
 
+__all__ = [
+    "Response", "HTMLResponse", "JSONResponse", "RedirectResponse",
+    "Forbidden", "render", "html", "json", "redirect", "url_for",
+    "configure_template_env", "HTTP_STATUS_CODES",
+]
+
+try:  # Optional fast JSON path: pip install "jsweb[fast]"
+    import orjson as _orjson
+except ImportError:  # pragma: no cover - depends on environment
+    _orjson = None
+
+
+def _dumps_json(data) -> bytes:
+    """Serialize JSON to bytes, using orjson when available.
+
+    Falls back to stdlib json for types orjson cannot handle (e.g. sets or
+    custom objects stdlib would also reject/accept differently), preserving
+    previous behaviour for exotic payloads.
+    """
+    if _orjson is not None:
+        try:
+            return _orjson.dumps(data)
+        except TypeError:
+            pass
+    return pyjson.dumps(data).encode("utf-8")
+
 _JSWEB_SCRIPT_CONTENT = ""
 try:
     script_path = os.path.join(os.path.dirname(__file__), "static", "jsweb.js")
@@ -108,11 +134,14 @@ class Response:
 
     def __init__(
         self,
-        body: str | bytes,
+        body: str | bytes = b"",
         status_code: int = 200,
         headers: dict = None,
         content_type: str = None,
+        status: int = None,
     ):
+        if status is not None:
+            status_code = status
         self.body = body
         self.status_code = status_code
         self.headers = headers or {}
@@ -276,11 +305,14 @@ class JSONResponse(Response):
 
     def __init__(
         self,
-        data: any,
+        data: any = None,
         status_code: int = 200,
         headers: dict = None,
+        status: int = None,
     ):
-        body = pyjson.dumps(data)
+        if status is not None:
+            status_code = status
+        body = _dumps_json(data)
         super().__init__(body, status_code, headers)
 
 
@@ -365,7 +397,7 @@ def render(req, template_name: str, context: dict = None) -> HTMLResponse:
     return HTMLResponse(body)
 
 
-def html(body: str, status_code: int = 200, headers: dict = None) -> HTMLResponse:
+def html(body: str, status_code: int = 200, headers: dict = None, status: int = None) -> HTMLResponse:
     """
     A shortcut function to create an HTMLResponse.
 
@@ -377,10 +409,10 @@ def html(body: str, status_code: int = 200, headers: dict = None) -> HTMLRespons
     Returns:
         HTMLResponse: The HTML response object.
     """
-    return HTMLResponse(body, status_code=status_code, headers=headers)
+    return HTMLResponse(body, status_code=status if status is not None else status_code, headers=headers)
 
 
-def json(data: any, status_code: int = 200, headers: dict = None) -> JSONResponse:
+def json(data: any, status_code: int = 200, headers: dict = None, status: int = None) -> JSONResponse:
     """
     A shortcut function to create a JSONResponse.
 
@@ -392,11 +424,11 @@ def json(data: any, status_code: int = 200, headers: dict = None) -> JSONRespons
     Returns:
         JSONResponse: The JSON response object.
     """
-    return JSONResponse(data, status_code=status_code, headers=headers)
+    return JSONResponse(data, status_code=status if status is not None else status_code, headers=headers)
 
 
 def redirect(
-    url: str, status_code: int = 302, headers: dict = None
+    url: str, status_code: int = 302, headers: dict = None, status: int = None
 ) -> RedirectResponse:
     """
     A shortcut function to create a RedirectResponse.
@@ -409,4 +441,4 @@ def redirect(
     Returns:
         RedirectResponse: The redirect response object.
     """
-    return RedirectResponse(url, status_code=status_code, headers=headers)
+    return RedirectResponse(url, status_code=status if status is not None else status_code, headers=headers)

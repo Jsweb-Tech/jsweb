@@ -149,18 +149,50 @@ def setup_openapi_docs(
     # Introspect routes and complete metadata
     introspect_app_routes(app)
 
-    # Register documentation routes
+    # Register documentation routes. The served spec merges the legacy
+    # decorator registry with the signature-driven spec from compiled
+    # handler plans (typed routes win per path+method).
     if openapi_url:
-        app.route(openapi_url, methods=["GET"])(openapi_json_handler)
+        async def _merged_openapi_handler(req, _app=app, _title=title,
+                                          _version=version,
+                                          _description=description):
+            from jsweb.response import JSONResponse
+
+            from .openapi import build_openapi
+            from .ui_handlers import get_builder
+
+            legacy = get_builder().build()
+            signature = build_openapi(
+                _app, title=_title, version=_version, description=_description
+            )
+            paths = dict(legacy.get("paths", {}))
+            for path, item in signature["paths"].items():
+                merged = dict(paths.get(path, {}))
+                merged.update(item)
+                paths[path] = merged
+            spec = dict(signature)
+            spec["paths"] = paths
+            components = dict(legacy.get("components", {}))
+            for key, value in signature.get("components", {}).items():
+                merged_c = dict(components.get(key, {}))
+                merged_c.update(value)
+                components[key] = merged_c
+            if components:
+                spec["components"] = components
+            return JSONResponse(spec)
+
+        app.route(openapi_url, methods=["GET"], include_in_schema=False)(
+            _merged_openapi_handler
+        )
 
     if docs_url:
-        app.route(docs_url, methods=["GET"])(swagger_ui_handler)
+        app.route(docs_url, methods=["GET"], include_in_schema=False)(swagger_ui_handler)
 
     if redoc_url:
-        app.route(redoc_url, methods=["GET"])(redoc_handler)
+        app.route(redoc_url, methods=["GET"], include_in_schema=False)(redoc_handler)
 
     if rapidoc_url:
-        app.route(rapidoc_url, methods=["GET"])(rapidoc_handler)
+        app.route(rapidoc_url, methods=["GET"], include_in_schema=False)(rapidoc_handler)
 
     # Print documentation URLs (ASCII-safe for Windows terminals)
     print("\n[*] OpenAPI documentation enabled:")

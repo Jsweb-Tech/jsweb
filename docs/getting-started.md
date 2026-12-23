@@ -1,192 +1,177 @@
-# Getting Started with JsWeb
+# Getting Started
 
-Welcome to JsWeb! This comprehensive guide will walk you through setting up your development environment, creating your first project, and running your application.
-
-## Table of Contents
-
-- [Prerequisites](#prerequisites)
-- [Installation](#installation)
-- [Creating a New Project](#creating-a-new-project)
-- [Understanding the Project Structure](#understanding-the-project-structure)
-- [Running the Development Server](#running-the-development-server)
-- [Next Steps](#next-steps)
-- [Tips & Tricks](#tips--tricks)
+JsWeb works two ways: as a **single-file API framework** (FastAPI-style) and as a
+**full-stack project** with templates, forms, database and admin (Flask/Django-style).
+This page covers both. You can mix them in one app.
 
 ## Prerequisites
 
-Before you begin, ensure you have the following installed:
-
-!!! note "System Requirements"
-    - **Python 3.8+** (Python 3.10+ is recommended for best performance)
-    - **pip** (Python package manager)
-    - A terminal or command prompt
-    - A text editor or IDE (VS Code, PyCharm, etc.)
+- Python 3.8+ (3.10+ recommended; `Annotated[...]` examples need 3.9+)
+- `pip`
 
 ## Installation
 
-JsWeb is available on PyPI and can be installed with `pip`. We recommend using a virtual environment to manage your project's dependencies.
+=== "Core"
 
-### Step 1: Create and Activate a Virtual Environment
+    ```bash
+    pip install jsweb
+    ```
+
+=== "With extras"
+
+    ```bash
+    pip install "jsweb[fast]"    # orjson: faster JSON
+    pip install "jsweb[db]"      # SQLAlchemy + Alembic (sync & async)
+    pip install "jsweb[cache]"   # Redis-backed cache
+    pip install "jsweb[db,fast,cache]"
+    ```
+
+!!! tip "Use a virtual environment"
+    ```bash
+    python -m venv venv
+    source venv/bin/activate        # Windows: venv\Scripts\activate
+    pip install jsweb
+    ```
+
+The core install is deliberately small: no SQLAlchemy/Alembic unless you ask for
+`jsweb[db]`, no Redis client unless you ask for `jsweb[cache]`.
+
+## Your first API (single file)
+
+Create `main.py`:
+
+```python title="main.py"
+from pydantic import BaseModel
+
+from jsweb import JsWebApp
+from jsweb.docs import setup_openapi_docs
+
+app = JsWebApp(title="My API", version="1.0.0")
+
+
+class Item(BaseModel):
+    name: str
+    price: float
+
+
+@app.get("/")
+async def root():
+    return {"message": "Hello from JsWeb!"}
+
+
+@app.get("/users/{uid}")
+async def get_user(uid: int, q: str = "x"):
+    return {"id": uid, "q": q}
+
+
+@app.post("/items", status_code=201, csrf_exempt=True)
+async def create_item(item: Item):
+    return item
+
+
+setup_openapi_docs(app, title="My API", version="1.0.0")
+```
+
+Run it with uvicorn (installed as a JsWeb dependency):
 
 ```bash
-# Create a new virtual environment
-python -m venv venv
-
-# Activate the virtual environment
-# On macOS/Linux:
-source venv/bin/activate
-
-# On Windows:
-venv\Scripts\activate
+uvicorn main:app --reload
 ```
 
-!!! tip "Virtual Environments"
-    Virtual environments isolate your project dependencies from your system Python. This is considered a best practice and prevents dependency conflicts.
+| URL | Result |
+|---|---|
+| <http://127.0.0.1:8000/> | `{"message": "Hello from JsWeb!"}` |
+| <http://127.0.0.1:8000/users/42?q=hi> | `{"id": 42, "q": "hi"}` |
+| <http://127.0.0.1:8000/users/nope> | `422` with a validation detail list |
+| <http://127.0.0.1:8000/docs> | Swagger UI |
+| <http://127.0.0.1:8000/redoc> | ReDoc |
+| <http://127.0.0.1:8000/openapi.json> | OpenAPI 3 schema |
 
-### Step 2: Install JsWeb
+Try the POST:
 
 ```bash
-pip install jsweb
+curl -X POST http://127.0.0.1:8000/items \
+  -H "Content-Type: application/json" \
+  -d '{"name": "pen", "price": 1.5}'
+# → 201 {"name": "pen", "price": 1.5}
 ```
 
-Verify the installation:
+!!! warning "Why `csrf_exempt=True` on the POST?"
+    JsWeb protects cookie-authenticated, state-changing routes with CSRF tokens by
+    default. Stateless JSON APIs opt out per route with `csrf_exempt=True`; requests
+    carrying an `Authorization` header are exempt automatically. Browser form routes
+    should keep CSRF on. Details: [Security](security.md#csrf-protection).
+
+!!! note "Call `setup_openapi_docs` last"
+    Register all routes/blueprints first, then call `setup_openapi_docs(app)` once, so
+    the generated schema includes everything.
+
+## Your first full-stack project
+
+For server-rendered pages, forms, database and admin, scaffold a project:
 
 ```bash
-jsweb --version
-```
-
-## Creating a New Project
-
-Once JsWeb is installed, use the CLI to generate a new project with a standard structure and all necessary files.
-
-```bash
-jsweb new myproject
-cd myproject
-```
-
-!!! info "Project Creation"
-    The `jsweb new` command creates a production-ready project structure with all boilerplate code you need to start building.
-
-## Understanding the Project Structure
-
-After running `jsweb new myproject`, your project will look like this:
-
-```
-myproject/
-├── alembic/                    # Database migrations
-│   ├── versions/              # Migration files
-│   └── env.py
-├── static/                     # Static files (CSS, JS, images)
-│   └── global.css
-├── templates/                  # HTML templates
-│   ├── login.html
-│   ├── profile.html
-│   └── register.html
-├── alembic.ini                # Alembic configuration
-├── app.py                     # Main application file
-├── auth.py                    # Authentication logic
-├── config.py                  # Configuration settings
-├── forms.py                   # Form definitions
-├── models.py                  # Database models
-└── views.py                   # Route handlers
-```
-
-### Key Files Explained
-
-| File          | Purpose                                                    | Returns/Type |
-|---------------|--------------------------------------------------------------|-------------|
-| `app.py`      | Creates and configures your JsWeb application instance     | `JsWebApp` |
-| `config.py`   | Stores application configuration (database, secret key, etc) | Config class |
-| `models.py`   | Define your database models/tables                          | Model classes |
-| `views.py`    | Define your routes and request handlers                     | Route handlers return `Response` or `str` |
-| `forms.py`    | Define your HTML forms and validation rules                 | Form classes |
-| `auth.py`     | Handle user authentication and authorization                | Auth utilities |
-| `templates/`  | Store your HTML templates                                   | Rendered by `render()` → `HTMLResponse` |
-| `static/`     | Store CSS, JavaScript, and image files                      | Served as static content |
-
-## Return Types in Your Project
-
-Here's a quick reference for common return types you'll see in your JsWeb handlers:
-
-```python
-from jsweb.response import render, html, json, HTMLResponse, JSONResponse
-from jsweb.database import ModelBase
-
-# Route handlers can return strings (auto-converted to HTMLResponse)
-@app.route("/")
-async def home(req) -> str:
-    return "Hello, World!"
-
-# Or explicitly return Response objects
-@app.route("/page")
-async def page(req) -> HTMLResponse:
-    return html("<h1>Welcome</h1>")
-
-# Render templates - always returns HTMLResponse
-@app.route("/about")
-async def about(req) -> HTMLResponse:
-    return render(req, "about.html", {})
-
-# JSON responses for APIs
-@app.route("/api/data")
-async def get_data(req) -> JSONResponse:
-    return json({"message": "success"})
-
-# Database queries return models or None
-from models import User
-user: Optional[User] = User.query.get(1)
-users: List[User] = User.query.all()
-
-# Database operations return None
-user.save()  # -> None
-user.delete()  # -> None
-```
-
-## Running the Development Server
-
-To run your new JsWeb application:
-
-```bash
+jsweb new my_project
+cd my_project
 jsweb run --reload
 ```
 
-### Command Options
+Visit <http://127.0.0.1:8000>. The generated layout (`app.py`, `config.py`, `views.py`,
+`models.py`, `templates/`, `static/`, …) is explained in
+[Project structure](project-structure.md), and settings in
+[Configuration](configuration.md).
 
-| Option | Description |
-|--------|-------------|
-| `--reload` | Auto-restart server when code changes (highly recommended) |
-| `--host` | Host to run on (default: `127.0.0.1`) |
-| `--port` | Port to run on (default: `8000`) |
-| `--qr` | Display QR code for network access |
+Useful CLI commands:
 
-!!! success "Server Started"
-    You should see output like `Application startup complete`. Your app is now running at **http://127.0.0.1:8000**
+```bash
+jsweb run --reload --port 5000   # dev server (auto-reload, custom port)
+jsweb run --reload --qr          # QR code for testing on your phone
+jsweb db prepare -m "init"       # generate a migration (needs jsweb[db])
+jsweb db upgrade                 # apply migrations
+jsweb create-admin               # create an admin user
+```
 
-Visit `http://127.0.0.1:8000` in your browser to see your application in action!
+Full reference: [CLI](cli.md).
 
-## Next Steps
+## Return values
 
-Now that you have a running JsWeb project, here are the topics you should explore:
+Handlers can return plain Python values; JsWeb converts them:
 
-1. **[Routing](routing.md)** - Learn how to define routes and handle different URLs
-2. **[Templating](templating.md)** - Use Jinja2 templates to render dynamic HTML
-3. **[Database](database.md)** - Set up models and manage your database
-4. **[Forms](forms.md)** - Create forms with validation
-5. **[Blueprints](blueprints.md)** - Organize your code into modules
-6. **[Admin Interface](admin.md)** - Use the built-in admin panel
-7. **[Configuration](configuration.md)** - Configure your application
+```python
+@app.get("/dict")
+async def a():
+    return {"ok": True}            # → JSON
 
-## Tips & Tricks
+@app.get("/list")
+async def b():
+    return [1, 2, 3]               # → JSON
 
-!!! tip "Hot Reload During Development"
-    Always use `jsweb run --reload` during development. This saves you from manually restarting the server every time you change code.
+@app.get("/page")
+async def c():
+    return "<h1>Hello</h1>"        # → HTML
 
-!!! tip "QR Code Access"
-    Use `jsweb run --reload --qr` to generate a QR code for accessing your app from other devices on your network.
+@app.delete("/thing", status_code=204, csrf_exempt=True)
+async def d():
+    return None                    # → 204 No Content
+```
 
-!!! warning "Production"
-    The development server is not suitable for production. Use a proper ASGI server like Uvicorn, Gunicorn with an ASGI worker, or Daphne for production deployments.
+Pydantic models, dataclasses and explicit response objects
+(`JSONResponse`, `HTMLResponse`, `RedirectResponse`, `StreamingResponse`,
+`FileResponse`, …) also work. See [Response types](response-types.md).
 
-!!! info "Database Setup"
-    If you're using a database, run `jsweb db upgrade` to apply migrations before starting the server.
+Sync handlers are fine too — they run in a threadpool so they don't block the event loop:
 
+```python
+@app.get("/sync")
+def sync_handler():
+    return {"ok": True}
+```
+
+## Next steps
+
+1. [Routing](routing.md) — methods, path params, route options
+2. [Validation](validation.md) — typed params, body models, `response_model`, 422s
+3. [Dependency injection](dependency-injection.md) — `Depends`, yield deps, overrides
+4. [Security](security.md) — JWT, OAuth2, API keys, CSRF
+5. [Testing](testing.md) — the built-in `TestClient`
+6. [Deployment](deployment.md) — uvicorn workers and the production checklist

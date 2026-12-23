@@ -269,3 +269,18 @@ Routes will be available at:
     test_app.register_blueprint(auth_bp)
     ```
 
+
+## Typed API Routes in Blueprints
+
+Blueprints support the same typed, FastAPI-style handlers as the app object —
+parameters are validated and documented in OpenAPI exactly as with `@app.get`:
+
+```python
+users_bp = Blueprint("users", url_prefix="/users")
+
+@users_bp.get("/{uid}")
+async def get_user(uid: int, q: str = "x"):
+    return {"id": uid, "q": q}
+```
+
+See [Routing](routing.md) and [Validation](validation.md).

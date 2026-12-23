@@ -8,20 +8,7 @@ import shutil
 import socket
 import sys
 
-from alembic import command
-from alembic.autogenerate import produce_migrations
-from alembic.config import Config
-from alembic.operations.ops import (
-    AddColumnOp,
-    AlterColumnOp,
-    CreateTableOp,
-    DropColumnOp,
-    DropTableOp,
-)
-from alembic.runtime.migration import MigrationContext
-from alembic.script import ScriptDirectory
 from jinja2 import Environment, FileSystemLoader
-from sqlalchemy import create_engine
 
 from jsweb import __VERSION__
 from jsweb.app import JsWebApp
@@ -31,6 +18,63 @@ from jsweb.utils import get_local_ip
 
 setup_logging()
 logger = logging.getLogger(__name__)
+
+# Alembic/SQLAlchemy are optional (the jsweb[db] extra) and are imported
+# lazily, only by the database commands, so `jsweb new` / `jsweb run`
+# work without them installed.
+_DB_EXTRA_MSG = (
+    "JsWeb database commands require SQLAlchemy and Alembic, which are "
+    'not installed. Install the database extra: pip install "jsweb[db]"'
+)
+_alembic_namespace = None
+
+
+def _alembic():
+    """Import and return the Alembic pieces the CLI needs (cached).
+
+    Raises ImportError with install instructions when jsweb[db] is absent.
+    """
+    global _alembic_namespace
+    if _alembic_namespace is None:
+        try:
+            from types import SimpleNamespace
+
+            from alembic import command
+            from alembic.autogenerate import produce_migrations
+            from alembic.config import Config
+            from alembic.operations.ops import (
+                AddColumnOp,
+                AlterColumnOp,
+                CreateTableOp,
+                DropColumnOp,
+                DropTableOp,
+            )
+            from alembic.runtime.migration import MigrationContext
+            from alembic.script import ScriptDirectory
+        except ImportError as exc:
+            raise ImportError(_DB_EXTRA_MSG) from exc
+        _alembic_namespace = SimpleNamespace(
+            command=command,
+            produce_migrations=produce_migrations,
+            Config=Config,
+            AddColumnOp=AddColumnOp,
+            AlterColumnOp=AlterColumnOp,
+            CreateTableOp=CreateTableOp,
+            DropColumnOp=DropColumnOp,
+            DropTableOp=DropTableOp,
+            MigrationContext=MigrationContext,
+            ScriptDirectory=ScriptDirectory,
+        )
+    return _alembic_namespace
+
+
+def _create_engine():
+    """Return sqlalchemy.create_engine, or raise with install instructions."""
+    try:
+        from sqlalchemy import create_engine
+    except ImportError as exc:
+        raise ImportError(_DB_EXTRA_MSG) from exc
+    return create_engine
 
 JSWEB_DIR = os.path.dirname(__file__)
 PROJECT_TEMPLATES_DIR = os.path.join(JSWEB_DIR, "project_templates")
@@ -176,7 +220,9 @@ def create_project(name):
 
     logger.info(f"✔️ Project '{name}' created successfully in '{project_dir}'.")
     logger.info(
-        f"👉 To get started, run:\n  cd {name}\n  jsweb db prepare\n  jsweb db upgrade\n  jsweb run"
+        f"👉 To get started, run:\n  cd {name}\n"
+        '  pip install "jsweb[db]"  # database support (SQLAlchemy + Alembic)\n'
+        "  jsweb db prepare\n  jsweb db upgrade\n  jsweb run"
     )
 
 
@@ -257,7 +303,7 @@ def get_alembic_config(db_url):
     if not os.path.exists(config_path):
         return None
 
-    cfg = Config(config_path)
+    cfg = _alembic().Config(config_path)
     migrations_dir = os.path.join(os.getcwd(), "migrations")
     cfg.set_main_option("script_location", migrations_dir)
     cfg.set_main_option("sqlalchemy.url", db_url)
@@ -274,12 +320,13 @@ def is_db_up_to_date(config):
     Returns:
         bool: True if the database is at the latest revision, False otherwise.
     """
-    engine = create_engine(config.get_main_option("sqlalchemy.url"))
+    alb = _alembic()
+    engine = _create_engine()(config.get_main_option("sqlalchemy.url"))
     try:
         with engine.connect() as conn:
-            context = MigrationContext.configure(conn)
+            context = alb.MigrationContext.configure(conn)
             current_rev = context.get_current_revision()
-            script = ScriptDirectory.from_config(config)
+            script = alb.ScriptDirectory.from_config(config)
             head_rev = script.get_current_head()
             return current_rev == head_rev
     except Exception:
@@ -297,13 +344,14 @@ def has_model_changes(database_url, metadata):
     Returns:
         bool: True if changes are detected, False otherwise.
     """
-    from alembic.autogenerate import compare_metadata
-    from alembic.runtime.migration import MigrationContext
-    from sqlalchemy import create_engine
+    try:
+        from alembic.autogenerate import compare_metadata
+    except ImportError as exc:
+        raise ImportError(_DB_EXTRA_MSG) from exc
 
-    engine = create_engine(database_url)
+    engine = _create_engine()(database_url)
     with engine.connect() as conn:
-        context = MigrationContext.configure(conn)
+        context = _alembic().MigrationContext.configure(conn)
         diffs = compare_metadata(context, metadata)
     return bool(diffs)
 
@@ -324,25 +372,26 @@ def preview_model_changes_readable(database_url, metadata):
         list[str] or None: A list of strings describing the changes, or None if no
                            changes are detected.
     """
-    engine = create_engine(database_url)
+    alb = _alembic()
+    engine = _create_engine()(database_url)
     with engine.connect() as conn:
-        context = MigrationContext.configure(conn)
-        migration_script = produce_migrations(context, metadata)
+        context = alb.MigrationContext.configure(conn)
+        migration_script = alb.produce_migrations(context, metadata)
         changes = []
         for op in migration_script.upgrade_ops.ops:
-            if isinstance(op, CreateTableOp):
+            if isinstance(op, alb.CreateTableOp):
                 changes.append(f"Create table '{op.table_name}'")
-            elif isinstance(op, DropTableOp):
+            elif isinstance(op, alb.DropTableOp):
                 changes.append(f"Drop table '{op.table_name}'")
-            elif isinstance(op, AddColumnOp):
+            elif isinstance(op, alb.AddColumnOp):
                 changes.append(
                     f"Add column '{op.column.name}' to table '{op.table_name}'"
                 )
-            elif isinstance(op, DropColumnOp):
+            elif isinstance(op, alb.DropColumnOp):
                 changes.append(
                     f"Drop column '{op.column_name}' from table '{op.table_name}'"
                 )
-            elif isinstance(op, AlterColumnOp):
+            elif isinstance(op, alb.AlterColumnOp):
                 changes.append(
                     f"Alter column '{op.column_name}' in table '{op.table_name}'"
                 )
@@ -360,9 +409,16 @@ def create_admin_user():
     administrative privileges.
     """
     logger.info("Creating a new admin user...")
-    from jsweb.database import db_session, init_db
+    try:
+        from jsweb.database import db_session, init_db
+    except ImportError as e:
+        logger.error(f"❌ {e}")
+        return
 
     config = load_config()
+    if not getattr(config, "DATABASE_URL", None):
+        logger.error("❌ No DATABASE_URL configured in config.py.")
+        return
     init_db(config.DATABASE_URL)
 
     try:
@@ -497,9 +553,19 @@ def cli():
             app_instance.config = config
             app_instance._init_from_config()
 
-            from jsweb.database import init_db
+            # Only initialise a database when one is configured; apps
+            # without DATABASE_URL run without the jsweb[db] extra.
+            # (_init_from_config already inits from DATABASE_URL; this
+            # explicit call keeps the CLI config authoritative.)
+            database_url = getattr(config, "DATABASE_URL", None)
+            async_drivers = ("aiosqlite", "asyncpg", "aiomysql", "asyncmy")
+            if database_url and not any(
+                f"+{driver}" in database_url.split("://", 1)[0]
+                for driver in async_drivers
+            ):
+                from jsweb.database import init_db
 
-            init_db(config.DATABASE_URL)
+                init_db(database_url)
 
             if getattr(config, "ENABLE_OPENAPI_DOCS", True):
                 try:
@@ -550,6 +616,11 @@ def cli():
         create_admin_user()
 
     elif args.command == "db":
+        try:
+            _alembic()  # fail early with install instructions if no jsweb[db]
+        except ImportError as e:
+            logger.error(f"❌ {e}")
+            return
         config = load_config()
         try:
             import models
@@ -595,11 +666,11 @@ def cli():
                 message = ", ".join(changes)
                 logger.info(f"💬 Auto-generated message: {message}")
 
-            command.revision(alembic_cfg, autogenerate=True, message=message)
+            _alembic().command.revision(alembic_cfg, autogenerate=True, message=message)
             logger.info("✅ Migration script prepared.")
 
         elif args.subcommand == "upgrade":
-            command.upgrade(alembic_cfg, "head")
+            _alembic().command.upgrade(alembic_cfg, "head")
             logger.info("✅ Database upgrade complete.")
 
     else:

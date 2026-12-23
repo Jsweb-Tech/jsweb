@@ -33,9 +33,12 @@ class Request:
         self.scope = scope
         self.receive = receive
         self.app = app
+        self.session = {}
         self.method = self.scope.get("method", "GET").upper()
         self.path = self.scope.get("path", "/")
-        self.query = self._parse_query(self.scope.get("query_string", b"").decode())
+        self._query_string = self.scope.get("query_string", b"").decode()
+        self.query = self._parse_query(self._query_string)
+        self._query_multi = None
         self.headers = self._parse_headers(self.scope.get("headers", []))
         self.content_type = self.headers.get("content-type", "")
         self.cookies = self._parse_cookies(self.headers)
@@ -46,6 +49,18 @@ class Request:
         self._json = None
         self._files = None
         self._is_stream_consumed = False
+
+    @property
+    def query_multi(self):
+        """Query params with repeated keys preserved: {key: [values]}."""
+        if self._query_multi is None:
+            self._query_multi = parse_qs(self._query_string, keep_blank_values=True)
+        return self._query_multi
+
+    @property
+    def query_params(self):
+        """FastAPI/Starlette-style alias for ``query``."""
+        return self.query
 
     async def stream(self):
         """
@@ -93,16 +108,22 @@ class Request:
                 )
             chunks = []
             total_size = 0
+            limit = MAX_REQUEST_BODY_SIZE
+            config = getattr(self.app, "config", None)
+            if config is not None:
+                limit = getattr(
+                    config, "MAX_REQUEST_BODY_SIZE",
+                    getattr(config, "MAX_CONTENT_LENGTH", limit),
+                ) or limit
 
             async for chunk in self.stream():
                 chunk_size = len(chunk)
                 total_size += chunk_size
 
-                if total_size > MAX_REQUEST_BODY_SIZE:
-                    raise ValueError(
-                        f"Request body size ({total_size} bytes) exceeds maximum allowed "
-                        f"size of {MAX_REQUEST_BODY_SIZE} bytes"
-                    )
+                if total_size > limit:
+                    from .params import HTTPException
+
+                    raise HTTPException(413, "Request body too large")
 
                 chunks.append(chunk)
 
@@ -113,19 +134,17 @@ class Request:
         """
         Parses the request body as JSON and caches the result.
 
-        If the content type is not 'application/json' or the body is empty/invalid,
-        it returns an empty dictionary.
+        Empty or non-JSON bodies return ``{}`` (backwards compatible);
+        a malformed JSON body raises ``json.JSONDecodeError`` instead of
+        being silently swallowed, so callers can return a proper 422.
 
         Returns:
-            dict: The parsed JSON data.
+            The parsed JSON data.
         """
         if self._json is None:
             if "application/json" in self.content_type:
-                try:
-                    body_bytes = await self.body()
-                    self._json = json.loads(body_bytes) if body_bytes else {}
-                except (json.JSONDecodeError, ValueError):
-                    self._json = {}
+                body_bytes = await self.body()
+                self._json = json.loads(body_bytes) if body_bytes else {}
             else:
                 self._json = {}
         return self._json

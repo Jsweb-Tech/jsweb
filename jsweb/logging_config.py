@@ -32,7 +32,9 @@ def setup_logging():
     access_logger.propagate = False
 
     logging.getLogger("werkzeug").setLevel(logging.WARNING)
-    logging.getLogger("alembic").setLevel(logging.INFO)
+    # Alembic logs plugin loading at INFO on every CLI invocation; keep it
+    # quiet unless the user asks for verbose logging.
+    logging.getLogger("alembic").setLevel(logging.WARNING)
 
 
 setup_logging()
