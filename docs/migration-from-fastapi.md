@@ -34,7 +34,6 @@ same `/docs`. This page is the mapping, plus the handful of real differences.
 
     ```python
     from jsweb import Depends, Header, HTTPException, JsWebApp
-    from jsweb.docs import setup_openapi_docs
     from pydantic import BaseModel
 
     app = JsWebApp(title="My API")
@@ -55,7 +54,6 @@ same `/docs`. This page is the mapping, plus the handful of real differences.
         return item
 
 
-    setup_openapi_docs(app, title="My API")
     ```
 
 ## Name mapping
@@ -75,7 +73,7 @@ same `/docs`. This page is the mapping, plus the handful of real differences.
 | `@app.websocket("/ws")` | same; `websocket.accept/send_text/receive_text` |
 | `CORSMiddleware`, `GZipMiddleware`, `TrustedHostMiddleware` (Starlette) | same names, `app.add_middleware(...)` |
 | `TestClient` (httpx-based) | `jsweb.TestClient` (built in, in-process) |
-| Docs at `/docs`, `/redoc`, `/openapi.json` | same URLs, after `setup_openapi_docs(app)` |
+| Docs at `/docs`, `/redoc`, `/openapi.json` | same URLs, automatic (same constructor options) |
 | `uvicorn main:app` | identical — JsWeb is a standard ASGI app |
 
 JWT helpers are built in rather than bring-your-own:
@@ -97,11 +95,12 @@ Requests carrying an `Authorization` header are exempt automatically, so
 token-authenticated routes usually need no change. See
 [Security](security.md#csrf-protection).
 
-### 2. OpenAPI docs are set up explicitly
+### 2. OpenAPI docs are automatic, same as FastAPI
 
-Call `setup_openapi_docs(app)` once **after** registering all routes/blueprints.
-In exchange you control the URLs and can disable individual UIs
-(`docs_url=None`, `redoc_url=None`, …).
+`/docs`, `/redoc` and `/openapi.json` are served with no setup call, and the
+schema is built lazily and cached until routes change. Constructor options
+match FastAPI's: `title`, `version`, `description`, `docs_url`, `redoc_url`,
+`openapi_url` (set any URL to `None` to disable it, e.g. in production).
 
 ### 3. Routers are blueprints
 
@@ -138,7 +137,7 @@ usually written. Migrated typed handlers don't need to change.
 1. `pip install jsweb` (add `[fast]` for orjson; `[db]`/`[cache]` if needed).
 2. Replace imports: `fastapi` → `jsweb`, `FastAPI` → `JsWebApp`,
    `APIRouter` → `Blueprint`.
-3. Add `setup_openapi_docs(app)` after route registration; check `/docs`.
+3. Check `/docs` — it is already there; set `docs_url=None` etc. to disable in production.
 4. Add `csrf_exempt=True` to stateless `POST/PUT/PATCH/DELETE` API routes
    (skip token-authenticated ones — already exempt).
 5. Swap JWT library calls for `create_access_token`/`decode_token`, or keep your

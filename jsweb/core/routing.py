@@ -291,6 +291,9 @@ class Router:
         self._dynamic_by_segment: dict[str, list[tuple[int, Route]]] = {}
         self._dynamic_wildcard: list[tuple[int, Route]] = []
         self._route_counter = 0
+        # Bumped on every route add/remove; lets the app cache the
+        # OpenAPI schema and invalidate it exactly when routes change.
+        self.generation = 0
 
     @staticmethod
     def _first_segment(path: str) -> str:
@@ -344,6 +347,28 @@ class Router:
         self._route_counter += 1
 
         self.endpoints[endpoint] = route
+        self.generation += 1
+
+    def remove_route(self, endpoint: str) -> bool:
+        """Remove a route by endpoint name. Returns True if removed."""
+        route = self.endpoints.pop(endpoint, None)
+        if route is None:
+            return False
+        if route.is_static:
+            routes = self.static_routes.get(route.path, [])
+            if route in routes:
+                routes.remove(route)
+            if not routes:
+                self.static_routes.pop(route.path, None)
+        else:
+            if route in self.dynamic_routes:
+                self.dynamic_routes.remove(route)
+            for bucket in list(self._dynamic_by_segment.values()) + [
+                self._dynamic_wildcard
+            ]:
+                bucket[:] = [e for e in bucket if e[1] is not route]
+        self.generation += 1
+        return True
 
     def route(
         self,

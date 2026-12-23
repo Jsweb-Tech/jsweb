@@ -5,6 +5,23 @@ All notable changes to JsWeb are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Automatic API docs**: `JsWebApp()` now serves `/docs` (Swagger UI),
+  `/redoc` and `/openapi.json` with no `setup_openapi_docs()` call,
+  FastAPI-style. Constructor options `title` (default `"JsWeb"`),
+  `version` (default `"1.0.0"`), `description`, `docs_url`, `redoc_url`,
+  `openapi_url`; setting a URL to `None` disables it (recommended in
+  production). The schema is generated lazily on first docs access and
+  cached until routes change, and docs are plain static routes, so
+  normal requests pay nothing. Legacy config apps honour
+  `ENABLE_OPENAPI_DOCS` / `API_TITLE` / `API_VERSION` /
+  `OPENAPI_DOCS_URL` / `OPENAPI_REDOC_URL` / `OPENAPI_JSON_URL`.
+  `setup_openapi_docs()` still works (idempotent; overrides settings
+  and merges legacy decorator-registry metadata).
+
 ## [2.0.0] - 2026-12-23
 
 A ground-up performance and feature release: FastAPI-level developer

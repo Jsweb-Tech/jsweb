@@ -35,6 +35,8 @@ def introspect_app_routes(app):
 
     # Iterate through all registered routes
     for endpoint, route in router.endpoints.items():
+        if not getattr(route, "include_in_schema", True):
+            continue  # docs routes themselves stay out of the schema
         handler = route.handler
         path = route.path
         methods = route.methods or ["GET"]

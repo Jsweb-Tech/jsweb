@@ -1,5 +1,11 @@
 # jsweb OpenAPI Documentation System
 
+> **Docs are automatic:** `JsWebApp()` serves `/docs`, `/redoc` and
+> `/openapi.json` with no setup call (disable with `docs_url=None`,
+> `redoc_url=None`, `openapi_url=None`). `setup_openapi_docs()` below is
+> optional — it overrides title/version/URLs and merges the legacy
+> decorator-registry metadata described in this guide.
+
 **Fast, secure, automatic API documentation with NestJS-style control**
 
 ## Overview
