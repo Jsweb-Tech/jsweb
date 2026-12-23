@@ -86,7 +86,7 @@ postgresql = ["psycopg2-binary"]
 jsweb = "jsweb.cli:cli"
 
 [project.urls]
-Documentation = "https://jsweb-framework.site/"
+Documentation = "https://jsweb-tech.github.io/jsweb/"
 Homepage = "https://github.com/Jsweb-Tech/jsweb"
 "Bug Tracker" = "https://github.com/Jsweb-Tech/jsweb/issues"
 

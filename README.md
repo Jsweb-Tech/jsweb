@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://jsweb-framework.site/" target="_blank">
+  <a href="https://jsweb-tech.github.io/jsweb/" target="_blank">
     <img src="https://github.com/Jsweb-Tech/jsweb/blob/main/images/jsweb-main-logo.png?raw=true" alt="JsWeb Logo" width="300">
   </a>
 </p>
@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <a href="https://jsweb-framework.site">Documentation</a> ·
+  <a href="https://jsweb-tech.github.io/jsweb">Documentation</a> ·
   <a href="https://discord.gg/cqg5wgEVhP">Discord</a> ·
   <a href="https://github.com/Jsweb-Tech/jsweb/issues">Issues</a> ·
   <a href="https://github.com/sponsors/Jones-peter">Sponsor</a>
@@ -139,7 +139,7 @@ Then open:
 > with CSRF tokens by default. Stateless JSON APIs should opt out per route with
 > `csrf_exempt=True` (requests carrying an `Authorization` header are exempt automatically).
 > Browser form routes should keep CSRF on. See the
-> [security docs](https://jsweb-framework.site/security/).
+> [security docs](https://jsweb-tech.github.io/jsweb/security/).
 
 Prefer a full-stack project scaffold instead of a single file?
 
@@ -238,7 +238,7 @@ async def me(username: str = Security(current_user, scopes=["read"])):
 
 Also built in: `HTTPBasic`, `HTTPBearer`, `APIKeyHeader`, `APIKeyQuery`, `APIKeyCookie`,
 plus session auth, CSRF and `generate_password_hash`/`check_password_hash` (scrypt) for
-browser apps. Full guide: [Security](https://jsweb-framework.site/security/).
+browser apps. Full guide: [Security](https://jsweb-tech.github.io/jsweb/security/).
 
 ## WebSockets
 
@@ -258,7 +258,7 @@ async def ws(websocket):
 ```
 
 JSON helpers (`send_json`/`receive_json`), path parameters and close codes are covered in
-[WebSockets](https://jsweb-framework.site/websockets/).
+[WebSockets](https://jsweb-tech.github.io/jsweb/websockets/).
 
 ## Caching & rate limiting
 
@@ -280,7 +280,7 @@ async def expensive():
 The default cache is in-process memory; install `jsweb[cache]` and pass a shared
 `RedisCache` backend (`@cache(ttl=60, backend=RedisCache(...))`) to share cached
 responses across workers. See
-[Cache & rate limiting](https://jsweb-framework.site/cache-and-rate-limiting/).
+[Cache & rate limiting](https://jsweb-tech.github.io/jsweb/cache-and-rate-limiting/).
 
 ## Benchmarks
 
@@ -320,7 +320,7 @@ pip install fastapi   # optional, for the comparison column
 python benchmarks/bench_asgi.py
 ```
 
-Full methodology: [Benchmarks](https://jsweb-framework.site/benchmarks/).
+Full methodology: [Benchmarks](https://jsweb-tech.github.io/jsweb/benchmarks/).
 
 ## JsWeb vs FastAPI
 
@@ -345,19 +345,19 @@ full-stack pieces FastAPI deliberately leaves to other libraries.
 | Maturity / production track record | younger (beta) | battle-tested |
 
 Coming from FastAPI? Most code translates mechanically — see
-[Migrating from FastAPI](https://jsweb-framework.site/migration-from-fastapi/).
+[Migrating from FastAPI](https://jsweb-tech.github.io/jsweb/migration-from-fastapi/).
 
 ## Documentation
 
-Full documentation: **<https://jsweb-framework.site>**
+Full documentation: **<https://jsweb-tech.github.io/jsweb>**
 
-- [Getting started](https://jsweb-framework.site/getting-started/) — install, first app, project scaffold
-- [Routing](https://jsweb-framework.site/routing/) · [Validation](https://jsweb-framework.site/validation/) · [Dependency injection](https://jsweb-framework.site/dependency-injection/)
-- [Security](https://jsweb-framework.site/security/) — JWT, OAuth2, API keys, CSRF
-- [WebSockets](https://jsweb-framework.site/websockets/) · [Background tasks & streaming](https://jsweb-framework.site/background-tasks/)
-- [Database](https://jsweb-framework.site/database/) · [Cache & rate limiting](https://jsweb-framework.site/cache-and-rate-limiting/) · [Middleware](https://jsweb-framework.site/middleware/)
-- [Testing](https://jsweb-framework.site/testing/) · [Deployment](https://jsweb-framework.site/deployment/) · [Benchmarks](https://jsweb-framework.site/benchmarks/)
-- Full-stack: [Templating](https://jsweb-framework.site/templating/) · [Forms](https://jsweb-framework.site/forms/) · [Admin](https://jsweb-framework.site/admin/) · [Blueprints](https://jsweb-framework.site/blueprints/) · [CLI](https://jsweb-framework.site/cli/)
+- [Getting started](https://jsweb-tech.github.io/jsweb/getting-started/) — install, first app, project scaffold
+- [Routing](https://jsweb-tech.github.io/jsweb/routing/) · [Validation](https://jsweb-tech.github.io/jsweb/validation/) · [Dependency injection](https://jsweb-tech.github.io/jsweb/dependency-injection/)
+- [Security](https://jsweb-tech.github.io/jsweb/security/) — JWT, OAuth2, API keys, CSRF
+- [WebSockets](https://jsweb-tech.github.io/jsweb/websockets/) · [Background tasks & streaming](https://jsweb-tech.github.io/jsweb/background-tasks/)
+- [Database](https://jsweb-tech.github.io/jsweb/database/) · [Cache & rate limiting](https://jsweb-tech.github.io/jsweb/cache-and-rate-limiting/) · [Middleware](https://jsweb-tech.github.io/jsweb/middleware/)
+- [Testing](https://jsweb-tech.github.io/jsweb/testing/) · [Deployment](https://jsweb-tech.github.io/jsweb/deployment/) · [Benchmarks](https://jsweb-tech.github.io/jsweb/benchmarks/)
+- Full-stack: [Templating](https://jsweb-tech.github.io/jsweb/templating/) · [Forms](https://jsweb-tech.github.io/jsweb/forms/) · [Admin](https://jsweb-tech.github.io/jsweb/admin/) · [Blueprints](https://jsweb-tech.github.io/jsweb/blueprints/) · [CLI](https://jsweb-tech.github.io/jsweb/cli/)
 
 ## Contributing
 
