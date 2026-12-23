@@ -39,7 +39,7 @@ async def openapi_json_handler(req):
 
     # Import jsweb's json response
     try:
-        from jsweb.response import JSONResponse
+        from jsweb.core.response import JSONResponse
 
         return JSONResponse(spec)
     except ImportError:
@@ -109,7 +109,7 @@ async def swagger_ui_handler(req):
 
     # Import jsweb's HTML response
     try:
-        from jsweb.response import HTMLResponse
+        from jsweb.core.response import HTMLResponse
 
         return HTMLResponse(html)
     except ImportError:
@@ -155,7 +155,7 @@ async def redoc_handler(req):
 
     # Import jsweb's HTML response
     try:
-        from jsweb.response import HTMLResponse
+        from jsweb.core.response import HTMLResponse
 
         return HTMLResponse(html)
     except ImportError:
@@ -193,7 +193,7 @@ async def rapidoc_handler(req):
 </html>"""
 
     try:
-        from jsweb.response import HTMLResponse
+        from jsweb.core.response import HTMLResponse
 
         return HTMLResponse(html)
     except ImportError:

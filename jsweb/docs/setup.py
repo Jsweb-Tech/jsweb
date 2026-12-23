@@ -156,7 +156,7 @@ def setup_openapi_docs(
         async def _merged_openapi_handler(
             req, _app=app, _title=title, _version=version, _description=description
         ):
-            from jsweb.response import JSONResponse
+            from jsweb.core.response import JSONResponse
 
             from .openapi import build_openapi
             from .ui_handlers import get_builder

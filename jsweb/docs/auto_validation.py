@@ -46,7 +46,7 @@ def validate_request_body(dto_class: type):
 
             except PydanticValidationError as e:
                 # Return validation error response
-                from jsweb.response import JSONResponse
+                from jsweb.core.response import JSONResponse
 
                 errors = []
                 for error in e.errors():
@@ -64,7 +64,7 @@ def validate_request_body(dto_class: type):
 
             except Exception as e:
                 # Return generic error
-                from jsweb.response import JSONResponse
+                from jsweb.core.response import JSONResponse
 
                 return JSONResponse(
                     {"error": "Invalid request body", "details": str(e)},
@@ -122,13 +122,13 @@ def auto_serialize_response(dto_class: type, status_code: int = 200):
 
             # If result is a DTO instance, serialize it
             if hasattr(result, "to_dict"):
-                from jsweb.response import JSONResponse
+                from jsweb.core.response import JSONResponse
 
                 return JSONResponse(result.to_dict(), status_code=status_code)
 
             # If result is a list of DTOs
             if isinstance(result, list) and result and hasattr(result[0], "to_dict"):
-                from jsweb.response import JSONResponse
+                from jsweb.core.response import JSONResponse
 
                 return JSONResponse(
                     [item.to_dict() for item in result], status_code=status_code

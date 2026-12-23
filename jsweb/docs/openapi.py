@@ -17,7 +17,7 @@ def _openapi_path(path: str) -> str:
 def _schema(annotation):
     if annotation is None:
         return {"type": "string"}
-    from ..plan import _adapter
+    from ..core.plan import _adapter
 
     try:
         return _adapter(annotation).json_schema()
@@ -91,7 +91,7 @@ def build_openapi(app, title=None, version=None, description=""):
         if plan.openapi_params or plan.openapi_body is not None:
             responses["422"] = {"description": "Validation Error"}
         operation["responses"] = responses
-        from ..security_deps import collect_openapi_security
+        from ..authn.security_deps import collect_openapi_security
 
         schemes, requirements = collect_openapi_security(plan)
         if schemes:

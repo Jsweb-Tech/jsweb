@@ -5,7 +5,7 @@ This middleware automatically validates request bodies against DTOs
 when @api_body decorator is used.
 """
 
-from jsweb.request import Request
+from jsweb.core.request import Request
 
 
 class ValidationMiddleware:
