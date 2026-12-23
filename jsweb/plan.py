@@ -15,6 +15,7 @@ import asyncio
 import dataclasses
 import inspect
 import json as _json
+import types
 import typing
 
 from .params import Body, Cookie, Depends, Header, Path, Query, RequestValidationError
@@ -84,11 +85,24 @@ def _unwrap_annotated(annotation):
     ):
         args = typing.get_args(annotation)
         return args[0], args[1:]
+    # Python 3.10 wraps a None default as Optional[Annotated[...]], so the
+    # marker hides one level down; unwrap that too (keeping Optional so
+    # validation still accepts None).
+    if typing.get_origin(annotation) in (typing.Union, types.UnionType):
+        args = typing.get_args(annotation)
+        non_none = [a for a in args if a is not type(None)]  # noqa: E721
+        if len(non_none) == 1 and hasattr(non_none[0], "__metadata__"):
+            inner, metadata = _unwrap_annotated(non_none[0])
+            return inner | None, metadata
     return annotation, ()
 
 
 def _is_list_type(annotation) -> bool:
-    return typing.get_origin(annotation) in (list, set, frozenset, tuple)
+    if typing.get_origin(annotation) in (list, set, frozenset, tuple):
+        return True
+    if typing.get_origin(annotation) in (typing.Union, types.UnionType):
+        return any(_is_list_type(a) for a in typing.get_args(annotation))
+    return False
 
 
 class _Extractor:
