@@ -1,369 +1,381 @@
 <p align="center">
-<a href="https://jsweb-framework.site/" target="_blank">
-  <img src="https://github.com/Jones-peter/jsweb/blob/main/images/jsweb-main-logo.png?raw=true" alt="JsWeb Logo" width="300">
-</a>
+  <a href="https://jsweb-tech.github.io/jsweb/" target="_blank">
+    <img src="https://github.com/Jsweb-Tech/jsweb/blob/main/images/jsweb-main-logo.png?raw=true" alt="JsWeb Logo" width="300">
+  </a>
 </p>
 
-<p align="center" style="font-size: 1.2em; font-weight: 500; margin: 1em 0;">
-  <strong>The Blazing-Fast ASGI Lightweight Python Web Framework</strong>
+<h1 align="center">JsWeb</h1>
+
+<p align="center">
+  <strong>FastAPI-style APIs. Flask-style full-stack. One lightweight ASGI framework.</strong>
 </p>
 
 <p align="center">
-  Build full-stack web apps and APIs with JsWeb. Pure Python, pure speed.
+  Typed parameters, dependency injection, JWT/OAuth2 security, WebSockets, caching and
+  auto-generated OpenAPI docs — plus Jinja2 templates, forms, an admin panel and a CLI,
+  in a single pure-Python package with a very small core.
 </p>
 
 <p align="center">
-  <a href="https://pypi.org/project/jsweb/">
-    <img src="https://img.shields.io/pypi/v/jsweb" alt="PyPI version"/>
-  </a>
-  <img src="https://img.shields.io/badge/license-MIT-red.svg" alt="License"/>
-  <a href="https://pepy.tech/project/Jsweb">
-    <img src="https://static.pepy.tech/personalized-badge/jsweb?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLUE&right_color=GREEN&left_text=downloads" alt="Downloads"/>
-  </a>
+  <a href="https://pypi.org/project/jsweb/"><img src="https://img.shields.io/pypi/v/jsweb" alt="PyPI version"></a>
+  <a href="https://pypi.org/project/jsweb/"><img src="https://img.shields.io/pypi/pyversions/jsweb" alt="Python versions"></a>
+  <a href="https://pypi.org/project/jsweb/"><img src="https://img.shields.io/pypi/dm/jsweb" alt="PyPI downloads"></a>
+  <a href="https://github.com/Jsweb-Tech/jsweb/actions/workflows/tests.yml"><img src="https://github.com/Jsweb-Tech/jsweb/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/Jsweb-Tech/jsweb/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Jsweb-Tech/jsweb" alt="License"></a>
 </p>
 
 <p align="center">
-  <a href="https://discord.gg/cqg5wgEVhP">
-    <img src="https://gist.githubusercontent.com/cxmeel/0dbc95191f239b631c3874f4ccf114e2/raw/discord.svg" alt="Discord"/>
-  </a>
-  <a href="https://jsweb-framework.site">
-    <img src="https://gist.githubusercontent.com/cxmeel/0dbc95191f239b631c3874f4ccf114e2/raw/documentation_learn.svg" alt="Documentation"/>
-  </a>
-  <a href="https://github.com/sponsors/Jones-peter">
-    <img src="https://gist.githubusercontent.com/cxmeel/0dbc95191f239b631c3874f4ccf114e2/raw/github_sponsor.svg" alt="Sponsor GitHub"/>
-  </a>
-  <a href="https://www.paypal.com/paypalme/jonespeter22">
-    <img src="https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif" alt="PayPal Sponsor"/>
-  </a>
+  <a href="https://jsweb-tech.github.io/jsweb">Documentation</a> ·
+  <a href="https://discord.gg/cqg5wgEVhP">Discord</a> ·
+  <a href="https://github.com/Jsweb-Tech/jsweb/issues">Issues</a> ·
+  <a href="https://github.com/sponsors/Jones-peter">Sponsor</a>
 </p>
 
 ---
-## 🏆 Contributors
 
-<a href="https://github.com/jones-peter/jsweb/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=Jsweb-Tech/jsweb" alt="Contributors" />
-</a>
+## Why JsWeb?
 
----
+Most Python developers end up choosing between two worlds: a modern API framework
+(FastAPI) **or** a batteries-included full-stack framework (Django/Flask + extensions).
+JsWeb is built to be both, without the weight of either:
 
-## About JsWeb
+- **⚡ Fast by design** — handler "plans" are compiled once at route registration, the
+  middleware stack is built once (not per request), dynamic routes are indexed by first
+  path segment, and JSON uses [orjson](https://github.com/ijl/orjson) when available.
+  In our in-process benchmark JsWeb serves simple routes several times faster than
+  FastAPI (see [Benchmarks](#benchmarks) — with honest caveats).
+- **🧠 Typed, validated, documented** — declare `uid: int` or a Pydantic model and you get
+  parsing, `422` validation errors, and an OpenAPI schema at `/docs` and `/redoc` for free.
+- **🔐 Secure by default** — CSRF protection for cookie-based routes, security headers,
+  scrypt password hashing, JWT + OAuth2 + API-key schemes, rate limiting, request IDs.
+- **🧩 Full-stack when you want it** — Jinja2 templates, forms with validation, sessions,
+  an auto-generated admin panel, blueprints, SQLAlchemy (sync **and** async) with Alembic
+  migrations, and a project-scaffolding CLI. All optional: a pure API app never imports
+  the database stack.
+- **📦 Lightweight core** — no mandatory SQLAlchemy/Alembic. Extras pull in only what you
+  use: `jsweb[db]`, `jsweb[fast]`, `jsweb[cache]`.
 
-**JsWeb** is a modern, high-performance Python web framework built from the ground up on the **ASGI** standard. It's designed for developers who want the speed of asynchronous programming with the simplicity of a classic framework.
-With built-in, zero-configuration AJAX and a focus on developer experience, JsWeb makes it easy to build fast, dynamic web applications without writing a single line of JavaScript.
+## Features
 
-### Why Choose JsWeb?
+| Area | What you get |
+|---|---|
+| Routing | `@app.get/post/put/delete/patch`, typed path params (`/users/{uid}` or `/users/<int:uid>`), blueprints |
+| Validation | Typed query/header/cookie/body params, Pydantic v2 models, dataclasses, `response_model` filtering |
+| Dependency injection | `Depends(...)`, sub-dependencies, `yield` dependencies with cleanup, per-request caching, test overrides |
+| Security | JWT (`create_access_token`/`decode_token`), OAuth2 password bearer + scopes, HTTP Basic/Bearer, API keys (header/query/cookie), CSRF, security headers, password hashing |
+| Real-time | WebSockets (`@app.websocket`), Server-Sent Events (`EventSourceResponse`), streaming & file responses |
+| Performance | Compiled handler plans, orjson extra, response caching (`@cache`), rate limiting |
+| Background work | `BackgroundTasks` — run work after the response is sent |
+| Database | Optional SQLAlchemy 2.0, sync + async (`init_async_db`/`get_async_session`), Alembic migrations |
+| Full-stack | Jinja2 templates, forms, sessions/auth, auto admin panel, static files, CLI (`jsweb new/run/db`) |
+| Docs & testing | OpenAPI 3 at `/docs`, `/redoc`, `/openapi.json`; built-in `TestClient`; `/healthz` health-check helper |
 
-- ⚡ **Lightning Fast** - ASGI-based async framework handles thousands of concurrent connections
-- 🎯 **Developer Experience** - Simple, intuitive API inspired by Flask with modern features
-- 🚀 **Full-Stack Ready** - Everything you need: routing, forms, templates, database, admin panel
-- 🔄 **Zero-Config AJAX** - Automatic SPA-like experience without JavaScript
-- 🛡️ **Security First** - CSRF protection, secure sessions, password hashing built-in
-- 📦 **Production Ready** - Auto-generated admin panel, API docs, and more
-
----
-
-## ✨ Core Features
-
-- **🚀 Blazing-Fast ASGI Core** - Built for speed and concurrency, compatible with servers like Uvicorn
-- **🔄 Zero-Config AJAX** - Forms and navigation automatically handled for a smooth SPA feel
-- **🛣️ Elegant Routing** - Simple decorator-based route definition
-- **🎨 Jinja2 Templating** - Powerful templating engine with inheritance and macros
-- **🛡️ Built-in Security** - CSRF protection, password hashing, and secure session management
-- **📝 Full-Featured Forms** - Form validation, file uploads, and field types
-- **🗄️ SQLAlchemy Integration** - ORM with Alembic migrations included
-- **⚙️ Automatic Admin Panel** - Production-ready data management interface generated automatically
-- **🧩 Modular Blueprints** - Organize code into clean, reusable components
-- **🛠️ Powerful CLI** - Create projects, run server, and manage database from command line
-- **📚 Auto API Documentation** - OpenAPI 3.0.3 docs at `/docs`, `/redoc`, and `/openapi.json`
-- **🔐 Hybrid DTO System** - Uses Pydantic v2 internally with clean JsWeb API
-
----
-
-## 🚀 Quick Start (30 seconds)
-
-### 1. Install JsWeb
+## Installation
 
 ```bash
 pip install jsweb
 ```
 
-### 2. Create a Project
+Optional extras — install only what you use:
+
+```bash
+pip install "jsweb[fast]"    # orjson: faster JSON serialization
+pip install "jsweb[db]"      # SQLAlchemy + Alembic (sync & async ORM, migrations)
+pip install "jsweb[cache]"   # Redis-backed cache
+pip install "jsweb[db,fast,cache]"
+```
+
+Requires Python 3.10+.
+
+## Quickstart
+
+Create `main.py`:
+
+```python
+from pydantic import BaseModel
+
+from jsweb import JsWebApp
+from jsweb.docs import setup_openapi_docs
+
+app = JsWebApp(title="My API", version="1.0.0")
+
+
+class Item(BaseModel):
+    name: str
+    price: float
+
+
+@app.get("/")
+async def root():
+    return {"message": "Hello from JsWeb!"}
+
+
+@app.get("/users/{uid}")
+async def get_user(uid: int, q: str = "x"):
+    return {"id": uid, "q": q}
+
+
+@app.post("/items", status_code=201, csrf_exempt=True)
+async def create_item(item: Item):
+    return item
+
+
+setup_openapi_docs(app, title="My API", version="1.0.0")
+```
+
+Run it:
+
+```bash
+uvicorn main:app --reload
+```
+
+Then open:
+
+- <http://127.0.0.1:8000/> → `{"message": "Hello from JsWeb!"}`
+- <http://127.0.0.1:8000/users/42?q=hi> → `{"id": 42, "q": "hi"}`
+- <http://127.0.0.1:8000/docs> → interactive Swagger UI (ReDoc at `/redoc`)
+
+> **Why `csrf_exempt=True`?** JsWeb protects cookie-authenticated, state-changing routes
+> with CSRF tokens by default. Stateless JSON APIs should opt out per route with
+> `csrf_exempt=True` (requests carrying an `Authorization` header are exempt automatically).
+> Browser form routes should keep CSRF on. See the
+> [security docs](https://jsweb-tech.github.io/jsweb/security/).
+
+Prefer a full-stack project scaffold instead of a single file?
 
 ```bash
 jsweb new my_project
 cd my_project
-```
-
-### 3. Run the Server
-
-```bash
 jsweb run --reload
 ```
 
-Visit **http://127.0.0.1:8000** and your app is live! 🎉
+## Typed parameters & dependency injection
 
----
-
-## 📝 Basic Example
-
-Here's a simple but complete JsWeb application:
-
-**`views.py`** - Define your routes
 ```python
-from jsweb import Blueprint, render
+from typing import Annotated
 
-views_bp = Blueprint('views')
+from jsweb import Depends, Header, HTTPException, JsWebApp, Query
 
-@views_bp.route("/")
-async def home(req):
-    return render(req, "welcome.html", {"name": "World"})
+app = JsWebApp()
 
-@views_bp.route("/api/status")
-async def status(req):
-    return {"status": "online", "message": "Hello from JsWeb!"}
+
+def pagination(skip: int = 0, limit: int = 10):
+    return {"skip": skip, "limit": limit}
+
+
+async def require_token(x_token: str = Header(default="")):
+    if x_token != "secret-token":
+        raise HTTPException(401, "Invalid or missing X-Token header")
+    return x_token
+
+
+@app.get("/items", dependencies=[Depends(require_token)])
+async def list_items(
+    page: Annotated[dict, Depends(pagination)],
+    tags: Annotated[list[str], Query()] = [],
+):
+    return {"page": page, "tags": tags}
 ```
 
-**`app.py`** - Wire it all together
+Dependencies can be sync or async, depend on other dependencies, `yield` a value with
+cleanup after the response, and be swapped in tests via `app.dependency_overrides`.
+Invalid input (e.g. `/users/nope` for `uid: int`) returns a FastAPI-shaped `422`:
+`{"detail": [{"loc": ["path", "uid"], "msg": "...", "type": "..."}]}`.
+
+## Security: JWT + OAuth2
+
+```python
+import os
+
+from pydantic import BaseModel
+
+from jsweb import (
+    Depends,
+    HTTPException,
+    JsWebApp,
+    OAuth2PasswordBearer,
+    Security,
+    SecurityScopes,
+    create_access_token,
+    decode_token,
+)
+
+app = JsWebApp()
+SECRET = os.environ["JWT_SECRET"]  # long random string, never hard-code in production
+
+oauth2 = OAuth2PasswordBearer(tokenUrl="/token", scopes={"read": "Read your data"})
+
+
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+
+@app.post("/token", csrf_exempt=True)
+async def login(form: LoginIn):
+    user = authenticate(form.username, form.password)  # your user lookup
+    if not user:
+        raise HTTPException(401, "Incorrect username or password")
+    token = create_access_token(
+        {"sub": user.username, "scope": "read"}, SECRET, expires_minutes=30
+    )
+    return {"access_token": token, "token_type": "bearer"}
+
+
+async def current_user(security_scopes: SecurityScopes, token: str = Depends(oauth2)):
+    payload = decode_token(token, SECRET)  # raises HTTPException(401) if invalid/expired
+    have = payload.get("scope", "").split()
+    for scope in security_scopes.scopes:
+        if scope not in have:
+            raise HTTPException(403, "Not enough permissions")
+    return payload["sub"]
+
+
+@app.get("/me")
+async def me(username: str = Security(current_user, scopes=["read"])):
+    return {"username": username}
+```
+
+Also built in: `HTTPBasic`, `HTTPBearer`, `APIKeyHeader`, `APIKeyQuery`, `APIKeyCookie`,
+plus session auth, CSRF and `generate_password_hash`/`check_password_hash` (scrypt) for
+browser apps. Full guide: [Security](https://jsweb-tech.github.io/jsweb/security/).
+
+## WebSockets
+
 ```python
 from jsweb import JsWebApp
-from views import views_bp
-import config
 
-app = JsWebApp(config=config)
-app.register_blueprint(views_bp)
+app = JsWebApp()
 
-# Run with: jsweb run --reload
+
+@app.websocket("/ws")
+async def ws(websocket):
+    await websocket.accept()
+    await websocket.send_text("connected")
+    while True:
+        message = await websocket.receive_text()
+        await websocket.send_text(f"echo: {message}")
 ```
 
-That's all you need for a working application!
+JSON helpers (`send_json`/`receive_json`), path parameters and close codes are covered in
+[WebSockets](https://jsweb-tech.github.io/jsweb/websockets/).
 
----
-
-## 📖 Installation & Setup
-
-Get up and running in under a minute.
-
-### Prerequisites
-
-- **Python 3.8+** (Python 3.10+ recommended)
-- **pip** (Python package manager)
-- A text editor or IDE
-
-### Step 1: Create Virtual Environment
-
-```bash
-# Create and activate virtual environment
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-```
-
-### Step 2: Install JsWeb
-
-```bash
-pip install jsweb
-```
-
-### Step 3: Create New Project
-
-```bash
-jsweb new my_awesome_app
-cd my_awesome_app
-```
-
-### Step 4: Setup Database (Optional)
-
-```bash
-jsweb db prepare -m "Initial migration"
-jsweb db upgrade
-```
-
-### Step 5: Run Development Server
-
-```bash
-jsweb run --reload
-```
-
-Visit `http://127.0.0.1:8000` - your app is running! 🎉
-
----
-
-## 🛠️ Command-Line Interface (CLI)
-
-JsWeb includes powerful CLI tools to streamline development:
-
-### `jsweb run` - Start Server
-
-```bash
-jsweb run --reload              # Auto-reload on changes
-jsweb run --host 0.0.0.0        # Accessible from network
-jsweb run --port 5000           # Custom port
-jsweb run --reload --qr         # QR code for mobile access
-```
-
-### `jsweb new` - Create Project
-
-```bash
-jsweb new my_project            # Create new project with boilerplate
-cd my_project
-```
-
-### `jsweb db` - Database Management
-
-```bash
-jsweb db prepare -m "Message"   # Generate migration
-jsweb db upgrade                # Apply migrations
-jsweb db downgrade              # Revert last migration
-```
-
-### `jsweb create-admin` - Admin User
-
-```bash
-jsweb create-admin              # Interactive admin user creation
-```
-
----
-
-## 📚 Documentation
-
-Complete documentation available at **https://jsweb-framework.site**
-
-### Core Guides
-
-- **[Getting Started](https://jsweb-tech.github.io/jsweb/getting-started/)** - Installation and setup
-- **[Routing](https://jsweb-tech.github.io/jsweb/routing/)** - URL mapping and HTTP methods
-- **[Templating](https://jsweb-tech.github.io/jsweb/templating/)** - Jinja2 templates and filters
-- **[Database](https://jsweb-tech.github.io/jsweb/database/)** - Models, queries, and migrations
-- **[Forms](https://jsweb-tech.github.io/jsweb/forms/)** - Form handling and validation
-- **[Blueprints](https://jsweb-tech.github.io/jsweb/blueprints/)** - Modular application structure
-- **[Admin Panel](https://jsweb-tech.github.io/jsweb/admin/)** - Data management interface
-- **[Configuration](https://jsweb-tech.github.io/jsweb/configuration/)** - App settings
-- **[CLI Reference](https://jsweb-tech.github.io/jsweb/cli/)** - Command-line tools
-- **[OpenAPI Guide](https://jsweb-tech.github.io/jsweb/JSWEB_OPENAPI_GUIDE/)** - API documentation
-
----
-
-## 🌟 Key Concepts
-
-### Blueprints - Modular Organization
-
-Organize your application into logical modules:
+## Caching & rate limiting
 
 ```python
-from jsweb import Blueprint
+from jsweb import JsWebApp
+from jsweb.cache import cache
+from jsweb.ratelimit import RateLimitMiddleware
 
-# Create a blueprint
-auth_bp = Blueprint('auth', url_prefix='/auth')
+app = JsWebApp()
+app.add_middleware(RateLimitMiddleware, requests=100, window=60)  # 100 req / 60 s per client
 
-@auth_bp.route('/login', methods=['GET', 'POST'])
-async def login(req):
-    return render(req, 'login.html')
 
-@auth_bp.route('/logout')
-async def logout(req):
-    return redirect('/')
-
-# Register in app.py
-app.register_blueprint(auth_bp)
+@app.get("/expensive")
+@cache(ttl=60)
+async def expensive():
+    return {"result": compute_something_slow()}
 ```
 
-### Forms with Validation
+The default cache is in-process memory; install `jsweb[cache]` and pass a shared
+`RedisCache` backend (`@cache(ttl=60, backend=RedisCache(...))`) to share cached
+responses across workers. See
+[Cache & rate limiting](https://jsweb-tech.github.io/jsweb/cache-and-rate-limiting/).
 
-Built-in form handling with validation:
+## Benchmarks
 
-```python
-from jsweb.forms import Form, StringField
-from jsweb.validators import DataRequired, Email
+In-process ASGI benchmark (direct ASGI calls, no network/server), same machine,
+median of rounds, 2026-12-23. Higher is better.
 
-class LoginForm(Form):
-    email = StringField("Email", validators=[DataRequired(), Email()])
-    password = StringField("Password", validators=[DataRequired()])
+| Scenario | JsWeb (req/s) | FastAPI (req/s) | Speedup |
+|---|---:|---:|---:|
+| Plain `GET /hello` | ~65,900 | ~15,300 | ~4.3× |
+| Dynamic `GET /users/42` | ~57,300 | ~12,100 | ~4.7× |
+| Typed params (`uid: int, q: str`) | ~40,000 | ~9,500 | ~4.2× |
+| `POST` body validation (Pydantic) | ~39,700 | ~9,000 | ~4.4× |
+| Dependency injection | ~56,100 | ~10,900 | ~5.1× |
+| 100 dynamic routes registered | ~57,800 | — | — |
+| JWT-authenticated route (OAuth2 bearer + HS256 verify) | ~22,600 | ~7,900 | ~2.8× |
+| Cache hit (`@cache`, in-memory) | ~39,100 | no built-in cache | — |
+| WebSocket echo (msg/s, one connection) | ~80,000 | ~74,000 | ~1.1× |
 
-@app.route("/login", methods=["GET", "POST"])
-async def login(req):
-    form = LoginForm(await req.form())
-    if form.validate():
-        # Handle login
-        pass
-    return render(req, "login.html", {"form": form})
+**Read this before quoting the numbers:**
+
+- These are **in-process** numbers: they measure framework overhead only. There is no
+  network, no uvicorn, no TLS, no database. Real-world throughput will be far lower and
+  dominated by I/O and your handler code.
+- Payloads are tiny (`{"msg": "hello"}`-sized). Large payloads, streaming and DB-bound
+  handlers compress the gap considerably.
+- It is a **same-machine, same-day comparison** against the FastAPI version installed in
+  the benchmark environment — not a claim that JsWeb is "the world's fastest framework",
+  and not a substitute for benchmarking your own workload.
+- What it does show: JsWeb's per-request overhead (routing, validation, DI, JSON) is
+  several times lower than FastAPI's on small API routes, because handler plans and the
+  middleware stack are compiled once instead of being rebuilt per request.
+
+Reproduce it yourself from a clone of this repo:
+
+```bash
+pip install fastapi   # optional, for the comparison column
+python benchmarks/bench_asgi.py
 ```
 
-### Database Models
+Full methodology: [Benchmarks](https://jsweb-tech.github.io/jsweb/benchmarks/).
 
-Define models with SQLAlchemy:
+## JsWeb vs FastAPI
 
-```python
-from jsweb.database import ModelBase, Column, Integer, String
+An honest comparison — FastAPI is a mature, excellent framework with a huge ecosystem.
+JsWeb aims to match its API ergonomics, beat its per-request overhead, and add the
+full-stack pieces FastAPI deliberately leaves to other libraries.
 
-class User(ModelBase):
-    __tablename__ = 'users'
-    id = Column(Integer, primary_key=True)
-    username = Column(String(80), unique=True, nullable=False)
-    email = Column(String(120), unique=True, nullable=False)
+| | JsWeb | FastAPI |
+|---|---|---|
+| Typed params + Pydantic validation | ✅ | ✅ |
+| Dependency injection + overrides | ✅ | ✅ |
+| OpenAPI `/docs` + `/redoc` | ✅ | ✅ |
+| JWT / OAuth2 / API-key security schemes | ✅ built in | ✅ (via `fastapi.security`) |
+| WebSockets, SSE, streaming, background tasks | ✅ | ✅ |
+| Templates, forms, sessions, admin panel | ✅ built in | ❌ bring your own |
+| ORM + migrations | ✅ optional extra (SQLAlchemy/Alembic) | ❌ bring your own |
+| Response cache + rate limiting | ✅ built in | ❌ bring your own |
+| CSRF protection by default | ✅ | ❌ |
+| Project scaffolding CLI | ✅ `jsweb new` | ❌ |
+| Per-request overhead (our benchmark) | lower (see above) | higher |
+| Ecosystem, community, third-party packages | small, growing | very large |
+| Maturity / production track record | younger (beta) | battle-tested |
 
-# Query the database
-user = User.query.get(1)
-users = User.query.all()
-new_user = User.create(username="john", email="john@example.com")
-```
+Coming from FastAPI? Most code translates mechanically — see
+[Migrating from FastAPI](https://jsweb-tech.github.io/jsweb/migration-from-fastapi/).
 
-### Admin Panel
+## Documentation
 
-Auto-generated admin interface:
+Full documentation: **<https://jsweb-tech.github.io/jsweb>**
 
-```python
-from jsweb.admin import Admin
+- [Getting started](https://jsweb-tech.github.io/jsweb/getting-started/) — install, first app, project scaffold
+- [Routing](https://jsweb-tech.github.io/jsweb/routing/) · [Validation](https://jsweb-tech.github.io/jsweb/validation/) · [Dependency injection](https://jsweb-tech.github.io/jsweb/dependency-injection/)
+- [Security](https://jsweb-tech.github.io/jsweb/security/) — JWT, OAuth2, API keys, CSRF
+- [WebSockets](https://jsweb-tech.github.io/jsweb/websockets/) · [Background tasks & streaming](https://jsweb-tech.github.io/jsweb/background-tasks/)
+- [Database](https://jsweb-tech.github.io/jsweb/database/) · [Cache & rate limiting](https://jsweb-tech.github.io/jsweb/cache-and-rate-limiting/) · [Middleware](https://jsweb-tech.github.io/jsweb/middleware/)
+- [Testing](https://jsweb-tech.github.io/jsweb/testing/) · [Deployment](https://jsweb-tech.github.io/jsweb/deployment/) · [Benchmarks](https://jsweb-tech.github.io/jsweb/benchmarks/)
+- Full-stack: [Templating](https://jsweb-tech.github.io/jsweb/templating/) · [Forms](https://jsweb-tech.github.io/jsweb/forms/) · [Admin](https://jsweb-tech.github.io/jsweb/admin/) · [Blueprints](https://jsweb-tech.github.io/jsweb/blueprints/) · [CLI](https://jsweb-tech.github.io/jsweb/cli/)
 
-admin = Admin(app)
-admin.register(User)
-admin.register(Post)
-admin.register(Category)
+## Contributing
 
-# Access at http://localhost:8000/admin
-```
+Contributions are welcome — bug reports, docs fixes, features and benchmarks alike.
 
----
+1. Fork the repository and create a feature branch.
+2. Install dev dependencies: `pip install -e ".[dev]"`.
+3. Make your change and add tests under `Tests/`.
+4. Run the test suite: `python -m pytest`.
+5. Open a pull request describing what changed and why.
 
-## 🤝 Community & Support
+See [CONTRIBUTING.md](CONTRIBUTING.md) for details, and join the
+[Discord](https://discord.gg/cqg5wgEVhP) to discuss ideas.
 
-- **📖 Documentation** - [jsweb-framework.site](https://jsweb-framework.site)
-- **💬 Discord** - [Join community](https://discord.gg/cqg5wgEVhP)
-- **🐛 Issues** - [Report bugs](https://github.com/Jsweb-Tech/jsweb/issues)
-- **💡 Questions & Discussions** - [Discord Community](https://discord.gg/cqg5wgEVhP)
-- **🔗 GitHub** - [Jsweb-Tech/jsweb](https://github.com/Jsweb-Tech/jsweb)
+## License
 
----
-
-## 👥 Contributing
-
-We welcome contributions from the community! Whether you want to fix a bug, add a feature, or improve documentation:
-
-1. **Fork** the repository
-2. **Create** a feature branch
-3. **Make** your changes
-4. **Test** thoroughly
-5. **Submit** a pull request
-
-See [Contributing Guide](CONTRIBUTING.md) for details.
-
----
-
-## 📊 Project Status
-
-- **Status**: Active Development
-- **Python**: 3.8+
-- **License**: MIT
-- **Latest Version**: Check [PyPI](https://pypi.org/project/jsweb/)
-
----
-
-## 📄 License
-
-This project is licensed under the **MIT License** - see [LICENSE](LICENSE) file for details.
-
----
+MIT — see [LICENSE](LICENSE). Copyright © 2025 Jones Peter.
 
 <p align="center">
-  Made and Maintained by the JsWeb team<br>
-  <a href="https://discord.gg/cqg5wgEVhP" target="_blank">Join our Discord community</a> • 
-  <a href="https://github.com/sponsors/Jones-peter" target="_blank">Sponsor us</a>
+  Made and maintained by <a href="https://github.com/Jones-peter">Jones Peter</a> and the JsWeb community.
 </p>

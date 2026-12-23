@@ -1,302 +1,201 @@
 # Routing
 
-Routing is the process of mapping URLs to the functions that handle them. In JsWeb, defining routes is simple and elegant using decorators.
+Routes map a URL + HTTP method to a handler function. JsWeb supports two handler
+styles, and you can mix them in the same app:
 
-## Table of Contents
+=== "Typed (recommended for APIs)"
 
-- [Basic Routing](#basic-routing)
-- [Return Types](#return-types)
-- [HTTP Methods](#http-methods)
-- [URL Parameters](#url-parameters)
-- [Type Converters](#type-converters)
-- [Route Organization with Blueprints](#route-organization-with-blueprints)
-- [Advanced Patterns](#advanced-patterns)
-- [Best Practices](#best-practices)
-
-## Basic Routing
-
-Here's a simple example of how to define a route:
-
-```python
-from jsweb import JsWebApp
-import config
-
-app = JsWebApp(config=config)
-
-@app.route("/")
-async def home(req):
-    return "Hello, World!"
-```
-
-In this example, we're mapping the root URL (`/`) to the `home` function. When a user visits the root of your site, the `home` function will be called, and the string "Hello, World!" will be returned to the user's browser.
-
-!!! note "Async Functions"
-    JsWeb routes are always async functions. This allows your application to handle multiple concurrent requests efficiently.
-
-## Return Types
-
-All route handlers must return a **Response object** or a **string** (which is auto-converted to `HTMLResponse`).
-
-### Valid Return Types
-
-```python
-from jsweb.response import Response, HTMLResponse, JSONResponse, RedirectResponse, html, json, redirect
-
-# String - automatically converted to HTMLResponse
-@app.route("/")
-async def home(req):  # No explicit return type
-    return "Hello, World!"
-
-# HTMLResponse explicitly typed
-@app.route("/page")
-async def page(req) -> HTMLResponse:
-    return html("<h1>Welcome</h1>")
-
-# JSONResponse
-@app.route("/api/data")
-async def get_data(req) -> JSONResponse:
-    return json({"status": "ok"})
-
-# RedirectResponse
-@app.route("/go")
-async def go(req) -> RedirectResponse:
-    return redirect("/home")
-
-# Base Response class
-@app.route("/custom")
-async def custom(req) -> Response:
-    return Response("Custom content", status_code=200)
-```
-
-### Return Type Reference
-
-| Return Type | Usage | Example |
-|------------|-------|---------|
-| `str` | Simple HTML | `return "Hello"` |
-| `HTMLResponse` | Rendered HTML | `return render(req, "template.html", {})` |
-| `JSONResponse` | JSON API responses | `return json({"data": [1,2,3]})` |
-| `RedirectResponse` | HTTP redirects | `return redirect("/page")` |
-| `Response` | Custom responses | `return Response(body, status_code=200)` |
-
-!!! warning "Type Mismatch"
-    Ensure your return type matches the actual value returned. This helps with IDE autocomplete and catches bugs early:
-    
     ```python
-    # ✓ Correct
-    @app.route("/api")
-    async def api(req) -> JSONResponse:
-        return json({"data": "value"})
-    
-    # ✗ Incorrect type hint
-    @app.route("/page")
-    async def page(req) -> JSONResponse:
-        return "HTML content"  # Mismatch!
+    from jsweb import JsWebApp
+
+    app = JsWebApp()
+
+    @app.get("/users/{uid}")
+    async def get_user(uid: int, q: str = "x"):
+        return {"id": uid, "q": q}
     ```
 
-## HTTP Methods
+    Parameters are parsed and validated from the signature, and the route appears in
+    the OpenAPI schema automatically.
 
-By default, a route only responds to `GET` requests. You can specify the HTTP methods that a route should handle using the `methods` argument.
+=== "Classic (full-stack)"
 
-```python
-@app.route("/submit", methods=["GET", "POST"])
-async def submit(req):
-    if req.method == "POST":
-        # Handle the POST request
-        return "Form submitted!"
-    # Handle the GET request
-    return "Please submit the form."
-```
-
-### Common HTTP Methods
-
-| Method | Purpose |
-|--------|---------|
-| `GET` | Retrieve data from the server |
-| `POST` | Submit data to the server |
-| `PUT` | Update existing resource |
-| `DELETE` | Delete a resource |
-| `PATCH` | Partially update a resource |
-| `HEAD` | Like GET but without the response body |
-
-!!! tip "RESTful Routes"
-    Use different HTTP methods to create RESTful APIs. For example, `GET /items` lists items, `POST /items` creates a new item, `PUT /items/1` updates item 1, and `DELETE /items/1` deletes item 1.
-
-## URL Parameters
-
-You can add variable sections to a URL by marking them with angle brackets (`<variable_name>`). The variable is then passed as a keyword argument to your function.
-
-```python
-@app.route("/user/<username>")
-async def profile(req, username):
-    return f"Hello, {username}!"
-```
-
-### Example
-
-- URL: `/user/alice` → `username` = `"alice"`
-- URL: `/user/bob` → `username` = `"bob"`
-
-## Type Converters
-
-You can specify a type for the URL variable to ensure it matches a specific pattern. This helps with data validation and routing specificity.
-
-```python
-@app.route("/user/id/<int:user_id>")
-async def profile_by_id(req, user_id):
-    return f"Hello, user number {user_id}!"
-```
-
-### Supported Type Converters
-
-| Converter | Description | Example |
-|-----------|-------------|---------|
-| `string` | Matches any text without slashes (default) | `/user/john` |
-| `int` | Matches positive integers | `/user/id/123` |
-| `float` | Matches floating-point numbers | `/distance/5.5` |
-| `path` | Like string but accepts slashes | `/files/documents/notes.txt` |
-| `uuid` | Matches UUID format | `/item/550e8400-e29b-41d4-a716-446655440000` |
-
-### Example Routes
-
-```python
-# String (default)
-@app.route("/search/<query>")
-async def search(req, query) -> str:
-    return f"Searching for: {query}"
-
-# Integer
-@app.route("/post/<int:post_id>")
-async def get_post(req, post_id) -> str:
-    return f"Viewing post {post_id}"
-
-# Float
-@app.route("/temperature/<float:celsius>")
-async def convert_temp(req, celsius) -> str:
-    fahrenheit = (celsius * 9/5) + 32
-    return f"{celsius}°C is {fahrenheit}°F"
-
-# Path (allows slashes)
-@app.route("/files/<path:filepath>")
-async def serve_file(req, filepath) -> str:
-    return f"Serving: {filepath}"
-
-# UUID
-@app.route("/item/<uuid:item_id>")
-async def get_item(req, item_id) -> str:
-    return f"Item: {item_id}"
-```
-
-!!! tip "Multiple Parameters"
-    You can have multiple parameters in a single route:
-    
     ```python
-    @app.route("/post/<int:post_id>/comment/<int:comment_id>")
-    async def get_comment(req, post_id, comment_id) -> JSONResponse:
-        return json({
-            "post_id": post_id,
-            "comment_id": comment_id
-        })
+    @app.route("/users/<int:uid>")
+    async def get_user(req, uid):
+        return {"id": uid, "path": req.path}
     ```
 
-## Route Organization with Blueprints
+    The handler receives the `Request` object plus path parameters — handy for
+    templates, forms and sessions. See [Templating](templating.md) and [Forms](forms.md).
 
-For larger applications, use Blueprints to organize routes into logical groups:
-
-```python
-from jsweb import Blueprint
-
-# Create a blueprint for user-related routes
-user_bp = Blueprint('users', url_prefix='/users')
-
-@user_bp.route('/')
-async def user_list(req) -> JSONResponse:
-    return json({"users": []})
-
-@user_bp.route('/<int:user_id>')
-async def user_detail(req, user_id) -> JSONResponse:
-    return json({"user_id": user_id})
-
-# Register in app.py
-from views import user_bp
-app.register_blueprint(user_bp)
-```
-
-The routes will be available at `/users/` and `/users/<user_id>`.
-
-See [Blueprints](blueprints.md) for more details.
-
-## Advanced Patterns
-
-### Optional Parameters
+## HTTP methods
 
 ```python
-@app.route("/api/items")
-@app.route("/api/items/<int:item_id>")
-async def get_items(req, item_id: Optional[int] = None) -> JSONResponse:
-    if item_id:
-        return json({"item_id": item_id})
-    return json({"items": []})
+@app.get("/items")
+async def list_items(): ...
+
+@app.post("/items", status_code=201, csrf_exempt=True)
+async def create_item(item: Item): ...
+
+@app.put("/items/{item_id}", csrf_exempt=True)
+async def replace_item(item_id: int, item: Item): ...
+
+@app.patch("/items/{item_id}", csrf_exempt=True)
+async def update_item(item_id: int, item: Item): ...
+
+@app.delete("/items/{item_id}", status_code=204, csrf_exempt=True)
+async def delete_item(item_id: int):
+    return None
 ```
 
-### Query Parameters
+`head` and `options` shortcuts exist too. For several methods on one handler use
+`@app.route(path, methods=["GET", "POST"])`. A request with a wrong method gets a
+`405` with an `Allow` header (cookie-authenticated state-changing requests without
+a CSRF token get `403` first — see below); an unknown path gets `404 {"detail": "Not Found"}`.
+
+!!! warning "State-changing API routes need `csrf_exempt=True`"
+    `POST`/`PUT`/`PATCH`/`DELETE` routes are CSRF-protected by default (cookie-based
+    protection). Stateless APIs should pass `csrf_exempt=True`; requests with an
+    `Authorization` header are exempt automatically. See
+    [Security](security.md#csrf-protection).
+
+## Path parameters
+
+Declare them in the path and type them in the signature:
 
 ```python
-@app.route("/search")
-async def search(req) -> HTMLResponse:
-    query = req.query.get('q', '')
-    page = req.query.get('page', '1')
-    return html(f"<p>Searching for: {query} (page {page})</p>")
+@app.get("/users/{uid}/posts/{post_id}")
+async def get_post(uid: int, post_id: int):
+    return {"uid": uid, "post_id": post_id}
 ```
 
-Usage: `/search?q=python&page=2`
-
-### Dynamic Responses
+- The annotation drives conversion: `uid: int` rejects `/users/nope` with `422`.
+- Supported annotations include `int`, `float`, `str`, `bool`, `UUID`, enums and
+  `Optional[...]`; see [Validation](validation.md).
+- Classic converter syntax also works: `/users/<int:uid>`, `<float:x>`, `<uuid:id>`,
+  `<path:rest>` (matches slashes, for catch-all routes).
 
 ```python
-from jsweb.response import JSONResponse
-
-@app.route("/api/users/<int:user_id>", methods=["GET", "PUT", "DELETE"])
-async def manage_user(req, user_id) -> JSONResponse:
-    if req.method == "GET":
-        return json({"user_id": user_id, "action": "retrieve"})
-    elif req.method == "PUT":
-        return json({"user_id": user_id, "action": "update"})
-    elif req.method == "DELETE":
-        return json({"user_id": user_id, "action": "delete"})
+@app.get("/files/{rest:path}")
+async def serve_file(rest: str):
+    return {"path": rest}
 ```
 
-## Best Practices
+!!! tip "Order matters for overlapping routes"
+    Routes are matched in registration order within their bucket, so register
+    `/users/me` **before** `/users/{uid}` if both exist.
 
-!!! warning "Route Specificity"
-    Define more specific routes before more general ones. For example, put `/users/me` before `/users/<int:user_id>`.
+## Query, header and cookie parameters
 
-!!! tip "Naming Conventions"
-    Use lowercase route paths and clear, descriptive function names:
-    
-    ```python
-    @app.route("/api/users")           # ✓ Good
-    @app.route("/api/Users")           # ✗ Avoid
-    ```
+Any typed parameter that is not in the path is read from the query string by default.
+Use markers to read from elsewhere or to document the parameter:
 
-!!! info "Documentation"
-    Add docstrings to your route handlers:
-    
-    ```python
-    @app.route("/api/items")
-    async def list_items(req):
-        """Retrieve all items from the database"""
-        return {"items": []}
-    ```
+```python
+from typing import Annotated
 
-!!! note "Error Handling"
-    Always handle potential errors in your routes:
-    
-    ```python
-    @app.route("/user/<int:user_id>")
-    async def get_user(req, user_id):
-        user = User.query.get(user_id)
-        if user is None:
-            return {"error": "User not found"}, 404
-        return user.to_dict()
-    ```
+from jsweb import Cookie, Header, Query
 
+@app.get("/search")
+async def search(
+    q: str,                                            # required query param
+    limit: int = 10,                                   # optional, with default
+    tags: Annotated[list[str], Query()] = [],          # ?tags=a&tags=b
+    x_token: str = Header(default="none"),             # X-Token header
+    session: str = Cookie(default="anon"),             # session cookie
+):
+    return {"q": q, "limit": limit, "tags": tags}
+```
+
+Header names are matched case-insensitively with underscores converted to hyphens
+(`x_token` → `X-Token`); use `Header(alias="X-Custom-Name")` to override. Full details
+in [Validation](validation.md).
+
+## Route options
+
+```python
+@app.get(
+    "/users/{uid}",
+    tags=["users"],                 # group in /docs
+    summary="Get one user",         # shown in /docs (docstring works too)
+    response_model=UserOut,         # filter/validate the response
+    status_code=200,
+    dependencies=[Depends(require_token)],   # side-effect dependencies
+    deprecated=False,
+    include_in_schema=True,
+)
+async def get_user(uid: int):
+    """Get a user by id."""
+    ...
+```
+
+| Option | Purpose |
+|---|---|
+| `status_code` | Success status (default `200`) |
+| `response_model` | Pydantic model used to filter/serialize the return value |
+| `tags`, `summary`, `description` | OpenAPI documentation |
+| `dependencies` | `Depends(...)` list run before the handler (auth checks etc.) |
+| `csrf_exempt` | Skip cookie-CSRF for stateless API routes |
+| `include_in_schema` | Hide the route from `/docs` when `False` |
+| `deprecated` | Mark deprecated in the OpenAPI schema |
+
+## Errors with `HTTPException`
+
+```python
+from jsweb import HTTPException
+
+@app.get("/items/{item_id}")
+async def get_item(item_id: int):
+    item = find_item(item_id)
+    if item is None:
+        raise HTTPException(404, "Item not found")
+    return item
+# → 404 {"detail": "Item not found"}
+```
+
+Custom exception handlers:
+
+```python
+@app.exception_handler(ValueError)
+async def handle_value_error(req, exc):
+    from jsweb import JSONResponse
+    return JSONResponse({"detail": str(exc)}, status_code=400)
+```
+
+Unhandled exceptions return a generic `500 {"detail": "Internal Server Error"}` —
+tracebacks and internals are never leaked to clients.
+
+## Organizing routes: blueprints
+
+For larger apps, group routes into [blueprints](blueprints.md) (JsWeb's router modules)
+and register them on the app:
+
+```python
+from jsweb import Blueprint, JsWebApp
+
+users_bp = Blueprint("users", url_prefix="/users")
+
+@users_bp.get("/{uid}")
+async def get_user(uid: int):
+    return {"id": uid}
+
+app = JsWebApp()
+app.register_blueprint(users_bp)   # alias: app.include_router(users_bp)
+```
+
+## Health check
+
+Register the built-in health endpoint for load balancers and orchestrators:
+
+```python
+from jsweb.observability import add_health_route
+
+add_health_route(app)   # GET /healthz
+```
+
+```bash
+curl http://127.0.0.1:8000/healthz
+# → {"status": "ok"}
+```
+
+See [Deployment](deployment.md) for how to use it in production.

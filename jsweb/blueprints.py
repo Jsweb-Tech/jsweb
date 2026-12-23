@@ -34,7 +34,7 @@ class Blueprint:
         """
         self.name = name
         self.url_prefix = url_prefix
-        self.routes: list[tuple[str, Callable, list[str], str]] = []
+        self.routes: list[tuple] = []
         self.static_folder = static_folder
         self.static_url_path = static_url_path
 
@@ -44,6 +44,7 @@ class Blueprint:
         handler: Callable,
         methods: list[str] | None = None,
         endpoint: str | None = None,
+        **options,
     ):
         """
         Programmatically adds a route to the blueprint.
@@ -64,13 +65,14 @@ class Blueprint:
             methods = ["GET"]
 
         route_endpoint = endpoint or handler.__name__
-        self.routes.append((path, handler, methods, route_endpoint))
+        self.routes.append((path, handler, methods, route_endpoint, options))
 
     def route(
         self,
         path: str,
         methods: list[str] | None = None,
         endpoint: str | None = None,
+        **options,
     ) -> Callable:
         """
         A decorator to register a view function for a given path within the blueprint.
@@ -92,7 +94,23 @@ class Blueprint:
         """
 
         def decorator(handler: Callable) -> Callable:
-            self.add_route(path, handler, methods, endpoint)
+            self.add_route(path, handler, methods, endpoint, **options)
             return handler
 
         return decorator
+
+    # FastAPI-style method shortcuts
+    def get(self, path, **options):
+        return self.route(path, ["GET"], **options)
+
+    def post(self, path, **options):
+        return self.route(path, ["POST"], **options)
+
+    def put(self, path, **options):
+        return self.route(path, ["PUT"], **options)
+
+    def delete(self, path, **options):
+        return self.route(path, ["DELETE"], **options)
+
+    def patch(self, path, **options):
+        return self.route(path, ["PATCH"], **options)

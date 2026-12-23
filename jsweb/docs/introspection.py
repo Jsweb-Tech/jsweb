@@ -45,6 +45,7 @@ def introspect_app_routes(app):
         # Complete metadata from route info
         metadata.path = path
         metadata.method = methods[0]  # Primary method
+        metadata.methods = list(methods)
         metadata.endpoint = endpoint
 
         # If no summary/description, try to extract from docstring
@@ -109,6 +110,7 @@ def _add_path_parameters(metadata: RouteMetadata, path: str):
             "str": {"type": "string"},
             "path": {"type": "string"},
             "float": {"type": "number", "format": "float"},
+            "uuid": {"type": "string", "format": "uuid"},
         }
 
         schema = type_map.get(param_type, {"type": "string"})

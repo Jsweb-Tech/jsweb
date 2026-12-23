@@ -111,9 +111,10 @@ class OpenAPISchemaBuilder:
             # Build operation object
             operation = self._build_operation(metadata)
 
-            # Add operation to path
-            method = metadata.method.lower()
-            paths[openapi_path][method] = operation
+            # Add operation to path for EVERY method on the route
+            for method in metadata.methods or [metadata.method]:
+                if method:
+                    paths[openapi_path][method.lower()] = operation
 
         return paths
 

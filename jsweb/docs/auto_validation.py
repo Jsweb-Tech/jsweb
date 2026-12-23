@@ -59,7 +59,7 @@ def validate_request_body(dto_class: type):
                     )
 
                 return JSONResponse(
-                    {"error": "Validation failed", "details": errors}, status=400
+                    {"error": "Validation failed", "details": errors}, status_code=422
                 )
 
             except Exception as e:
@@ -67,11 +67,20 @@ def validate_request_body(dto_class: type):
                 from jsweb.response import JSONResponse
 
                 return JSONResponse(
-                    {"error": "Invalid request body", "details": str(e)}, status=400
+                    {"error": "Invalid request body", "details": str(e)},
+                    status_code=422,
                 )
 
-            # Call original handler
-            return await handler(req, *args, **kwargs)
+            # Call original handler (sync or async)
+            import asyncio as _asyncio
+            import inspect as _inspect
+
+            if _inspect.iscoroutinefunction(handler):
+                return await handler(req, *args, **kwargs)
+            loop = _asyncio.get_running_loop()
+            return await loop.run_in_executor(
+                None, lambda: handler(req, *args, **kwargs)
+            )
 
         # Mark as validated
         wrapper._jsweb_validated = True
@@ -96,7 +105,16 @@ def auto_serialize_response(dto_class: type, status_code: int = 200):
     def decorator(handler):
         @wraps(handler)
         async def wrapper(req, *args, **kwargs):
-            result = await handler(req, *args, **kwargs)
+            import asyncio as _asyncio
+            import inspect as _inspect
+
+            if _inspect.iscoroutinefunction(handler):
+                result = await handler(req, *args, **kwargs)
+            else:
+                loop = _asyncio.get_running_loop()
+                result = await loop.run_in_executor(
+                    None, lambda: handler(req, *args, **kwargs)
+                )
 
             # If result is already a Response, return as-is
             if hasattr(result, "status_code") or isinstance(result, dict):
@@ -106,14 +124,14 @@ def auto_serialize_response(dto_class: type, status_code: int = 200):
             if hasattr(result, "to_dict"):
                 from jsweb.response import JSONResponse
 
-                return JSONResponse(result.to_dict(), status=status_code)
+                return JSONResponse(result.to_dict(), status_code=status_code)
 
             # If result is a list of DTOs
             if isinstance(result, list) and result and hasattr(result[0], "to_dict"):
                 from jsweb.response import JSONResponse
 
                 return JSONResponse(
-                    [item.to_dict() for item in result], status=status_code
+                    [item.to_dict() for item in result], status_code=status_code
                 )
 
             # Return as-is

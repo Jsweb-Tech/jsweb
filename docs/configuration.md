@@ -31,7 +31,7 @@ VERSION = "0.1.0"
 SECRET_KEY = "your-secret-key"
 
 # Database configuration
-SQLALCHEMY_DATABASE_URI = "sqlite:///" + os.path.join(BASE_DIR, "app.db")
+DATABASE_URL = "sqlite:///" + os.path.join(BASE_DIR, "app.db")
 SQLALCHEMY_TRACK_MODIFICATIONS = False
 
 # Static files configuration
@@ -64,7 +64,7 @@ Here are the most important configuration options:
 | `SECRET_KEY` | String | Secret key for session signing and CSRF protection |
 | `DEBUG` | Boolean | Enable/disable debug mode |
 | `TESTING` | Boolean | Enable/disable testing mode |
-| `SQLALCHEMY_DATABASE_URI` | String | Database connection string |
+| `DATABASE_URL` | String | Database connection string |
 | `SQLALCHEMY_TRACK_MODIFICATIONS` | Boolean | Track SQLAlchemy object modifications |
 | `STATIC_URL` | String | URL prefix for static files |
 | `STATIC_DIR` | String | Directory path for static files |
@@ -139,7 +139,7 @@ SECRET_KEY = os.getenv('SECRET_KEY', 'dev-key')
 DEBUG = os.getenv('DEBUG', False)
 
 # Database
-SQLALCHEMY_DATABASE_URI = "sqlite:///app.db"
+DATABASE_URL = "sqlite:///app.db"
 
 # API Documentation
 ENABLE_OPENAPI_DOCS = True
@@ -184,7 +184,7 @@ import os
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 
-SQLALCHEMY_DATABASE_URI = "sqlite:///" + os.path.join(BASE_DIR, "app.db")
+DATABASE_URL = "sqlite:///" + os.path.join(BASE_DIR, "app.db")
 SQLALCHEMY_TRACK_MODIFICATIONS = False
 ```
 
@@ -195,7 +195,7 @@ Recommended for production applications:
 ```python
 import os
 
-SQLALCHEMY_DATABASE_URI = (
+DATABASE_URL = (
     f"postgresql://{os.getenv('DB_USER')}:"
     f"{os.getenv('DB_PASSWORD')}@"
     f"{os.getenv('DB_HOST')}:"
@@ -215,7 +215,7 @@ SQLALCHEMY_ENGINE_OPTIONS = {
 ### MySQL
 
 ```python
-SQLALCHEMY_DATABASE_URI = (
+DATABASE_URL = (
     f"mysql://{os.getenv('DB_USER')}:"
     f"{os.getenv('DB_PASSWORD')}@"
     f"{os.getenv('DB_HOST')}/"
@@ -226,7 +226,7 @@ SQLALCHEMY_DATABASE_URI = (
 ### MariaDB
 
 ```python
-SQLALCHEMY_DATABASE_URI = (
+DATABASE_URL = (
     f"mariadb://{os.getenv('DB_USER')}:"
     f"{os.getenv('DB_PASSWORD')}@"
     f"{os.getenv('DB_HOST')}/"
@@ -266,7 +266,7 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 
 # CSRF Protection
-WTF_CSRF_ENABLED = True
+CSRF_ENABLED = True
 WTF_CSRF_SSL_STRICT = not DEBUG
 ```
 
@@ -285,7 +285,7 @@ BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 
 SECRET_KEY = "dev-secret-key-not-secure"
 
-SQLALCHEMY_DATABASE_URI = "sqlite:///" + os.path.join(BASE_DIR, "dev.db")
+DATABASE_URL = "sqlite:///" + os.path.join(BASE_DIR, "dev.db")
 SQLALCHEMY_TRACK_MODIFICATIONS = True  # Helpful for development
 
 STATIC_URL = "/static"
@@ -310,7 +310,7 @@ BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 
 SECRET_KEY = os.getenv('SECRET_KEY')
 
-SQLALCHEMY_DATABASE_URI = os.getenv('DATABASE_URL')
+DATABASE_URL = os.getenv('DATABASE_URL')
 SQLALCHEMY_TRACK_MODIFICATIONS = False
 
 SQLALCHEMY_ENGINE_OPTIONS = {
@@ -403,7 +403,7 @@ app = JsWebApp(config=config)
 # Access config
 secret_key = app.config.SECRET_KEY
 debug = app.config.DEBUG
-db_uri = app.config.SQLALCHEMY_DATABASE_URI
+db_uri = app.config.DATABASE_URL
 ```
 
 ### In Routes
@@ -456,11 +456,11 @@ async def config_info(req):
     # config/development.py
     class DevConfig(Config):
         DEBUG = True
-        SQLALCHEMY_DATABASE_URI = "sqlite:///dev.db"
+        DATABASE_URL = "sqlite:///dev.db"
     
     # config/production.py
     class ProdConfig(Config):
-        SQLALCHEMY_DATABASE_URI = os.getenv('DATABASE_URL')
+        DATABASE_URL = os.getenv('DATABASE_URL')
     ```
 
 !!! note "Validation"
@@ -469,7 +469,7 @@ async def config_info(req):
     ```python
     # app.py
     def validate_config(app):
-        required = ['SECRET_KEY', 'SQLALCHEMY_DATABASE_URI']
+        required = ['SECRET_KEY', 'DATABASE_URL']
         for key in required:
             if not hasattr(app.config, key):
                 raise ValueError(f"Missing configuration: {key}")

@@ -1,7 +1,12 @@
 site_name: JsWeb
+site_description: >-
+  JsWeb — FastAPI-style APIs and Flask-style full-stack in one lightweight
+  ASGI Python web framework. Typed parameters, dependency injection,
+  JWT/OAuth2 security, WebSockets, caching, templates, forms and admin.
 site_url: https://jsweb-tech.github.io/jsweb/
 repo_url: https://github.com/Jsweb-Tech/jsweb
 repo_name: Jsweb-Tech/jsweb
+edit_uri: edit/main/docs/
 
 theme:
   name: material
@@ -30,6 +35,7 @@ theme:
     - navigation.tabs.sticky
     - navigation.sections
     - navigation.top
+    - navigation.footer
     - search.suggest
     - search.highlight
     - content.tabs.link
@@ -41,30 +47,46 @@ extra_css:
   - stylesheets/extra.css
 
 nav:
-    - 'Home': 'index.md'
-    - 'User Guide':
-        - 'Getting Started': 'getting-started.md'
-        - 'Project Structure': 'project-structure.md'
-        - 'Configuration': 'configuration.md'
-        - 'Routing': 'routing.md'
-        - 'Templating': 'templating.md'
-        - 'Forms': 'forms.md'
-        - 'Database': 'database.md'
-        - 'Blueprints': 'blueprints.md'
-        - 'Admin': 'admin.md'
-    - 'API Reference':
-        - 'Response Types': 'response-types.md'
-        - 'DTOs & Data Models': 'dto-models.md'
-    - 'Command-Line Interface': 'cli.md'
-    - 'OpenAPI Guide': 'JSWEB_OPENAPI_GUIDE.md'
-
+  - Home: index.md
+  - Getting Started:
+      - Getting Started: getting-started.md
+      - Project Structure: project-structure.md
+      - Configuration: configuration.md
+  - API Guide:
+      - Routing: routing.md
+      - Validation: validation.md
+      - Dependency Injection: dependency-injection.md
+      - Security: security.md
+      - WebSockets: websockets.md
+      - Background Tasks & Streaming: background-tasks.md
+      - Database: database.md
+      - Cache & Rate Limiting: cache-and-rate-limiting.md
+      - Middleware: middleware.md
+      - Testing: testing.md
+      - Deployment: deployment.md
+  - Full-Stack Guide:
+      - Templating: templating.md
+      - Forms: forms.md
+      - Blueprints: blueprints.md
+      - Admin: admin.md
+  - Reference:
+      - Response Types: response-types.md
+      - DTOs & Data Models: dto-models.md
+      - Command-Line Interface: cli.md
+      - OpenAPI Guide: JSWEB_OPENAPI_GUIDE.md
+      - Benchmarks: benchmarks.md
+      - Migrating from FastAPI: migration-from-fastapi.md
 
 markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.inlinehilite
   - pymdownx.snippets
-  - admonition
   - pymdownx.details
   - pymdownx.superfences
   - pymdownx.tabbed:

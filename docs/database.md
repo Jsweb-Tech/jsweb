@@ -1,404 +1,193 @@
 # Database
 
-JsWeb provides a simple and powerful way to work with databases using [SQLAlchemy](https://www.sqlalchemy.org/), a popular SQL toolkit and Object-Relational Mapper (ORM).
+JsWeb's database support is **optional** and built on
+[SQLAlchemy 2.0](https://www.sqlalchemy.org/) with [Alembic](https://alembic.sqlalchemy.org/)
+migrations. Install it only if you need it — API-only apps never import SQLAlchemy:
 
-## Table of Contents
-
-- [Configuration](#configuration)
-- [Defining Models](#defining-models)
-- [Model Fields](#model-fields)
-- [Return Types](#return-types)
-- [Querying the Database](#querying-the-database)
-- [Database Migrations](#database-migrations)
-- [Relationships](#relationships)
-- [Advanced Queries](#advanced-queries)
-- [Best Practices](#best-practices)
-
-## Configuration
-
-To get started, you need to configure your database connection in your `config.py` file.
-
-```python
-# config.py
-import os
-
-BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-
-SQLALCHEMY_DATABASE_URI = "sqlite:///" + os.path.join(BASE_DIR, "app.db")
-SQLALCHEMY_TRACK_MODIFICATIONS = False
+```bash
+pip install "jsweb[db]"
+# plus an async driver if you use the async API:
+pip install aiosqlite     # SQLite
+pip install asyncpg       # PostgreSQL
 ```
 
-### Supported Databases
+You can use the **async** API (recommended for APIs), the **sync** API (classic
+full-stack style), or both in one app.
 
-| Database | Connection String Example |
-|----------|---------------------------|
-| SQLite | `sqlite:///app.db` |
-| PostgreSQL | `postgresql://user:password@localhost/dbname` |
-| MySQL | `mysql://user:password@localhost/dbname` |
-| MariaDB | `mariadb://user:password@localhost/dbname` |
+## Async database (recommended)
 
-!!! tip "SQLite for Development"
-    SQLite is perfect for development and small projects. For production, use PostgreSQL or MySQL.
+Initialize once at startup with an **async-driver URL**, then use
+`get_async_session()` inside handlers. It commits on clean exit, rolls back on
+exception, and always closes the session:
 
-## Defining Models
+```python title="main.py"
+from sqlalchemy import select
 
-Models are Python classes that represent the tables in your database. You can define your models in the `models.py` file by inheriting from `jsweb.database.ModelBase`.
+from jsweb import JsWebApp
+from jsweb.database import get_async_session, init_async_db
+
+from models import User
+
+app = JsWebApp()
+
+
+@app.on_startup
+async def startup():
+    init_async_db("sqlite+aiosqlite:///app.db")
+    # PostgreSQL: "postgresql+asyncpg://user:pass@host/dbname"
+
+
+@app.get("/users/{uid}")
+async def get_user(uid: int):
+    async with get_async_session(commit=False) as session:   # read-only
+        user = await session.get(User, uid)
+        if user is None:
+            raise HTTPException(404, "User not found")
+        return {"id": user.id, "username": user.username}
+
+
+@app.post("/users", status_code=201, csrf_exempt=True)
+async def create_user(payload: UserIn):
+    async with get_async_session() as session:               # commits on exit
+        user = User(username=payload.username, email=payload.email)
+        session.add(user)
+        await session.flush()
+        return {"id": user.id, "username": user.username}
+```
+
+Querying uses standard SQLAlchemy 2.0 style:
 
 ```python
-# models.py
-from jsweb.database import ModelBase, Column, Integer, String, DateTime, Text
+async with get_async_session(commit=False) as session:
+    result = await session.execute(
+        select(User).where(User.username == "ada").order_by(User.id).limit(10)
+    )
+    users = result.scalars().all()
+```
+
+Pool tuning is forwarded to `create_async_engine`:
+`init_async_db(url, pool_size=10, max_overflow=20, pool_pre_ping=True)`.
+Call `await dispose_async_db()` on shutdown to close the pool cleanly.
+
+!!! warning "Async URL needs an async driver"
+    `init_async_db("sqlite:///app.db")` raises `ValueError` — the URL must name an
+    async driver (`sqlite+aiosqlite://`, `postgresql+asyncpg://`, `mysql+aiomysql://`).
+    Use `init_db()` for sync URLs.
+
+!!! tip "As a dependency"
+    Wrap the session in a `yield` dependency to share it across handlers — see
+    [Dependency injection](dependency-injection.md#yield-dependencies-setup--cleanup).
+
+## Defining models
+
+Models inherit from `ModelBase` and work with both the sync and async APIs:
+
+```python title="models.py"
 from datetime import datetime
 
+from jsweb.database import Boolean, Column, DateTime, Integer, ModelBase, String, Text
+
+
 class User(ModelBase):
-    __tablename__ = 'users'
-    
+    __tablename__ = "users"
+
     id = Column(Integer, primary_key=True)
     username = Column(String(80), unique=True, nullable=False)
     email = Column(String(120), unique=True, nullable=False)
+    active = Column(Boolean, default=True)
+    bio = Column(Text)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     def __repr__(self):
         return f"<User {self.username}>"
 ```
 
-## Model Fields
+Common column types: `Integer`, `String(n)`, `Text`, `Boolean`, `Float`, `DateTime`,
+`Date`, `JSON`, `Enum`. Common options: `primary_key=True`, `unique=True`,
+`nullable=False`, `default=...`, `index=True`.
 
-Here are the common column types available:
-
-| Type | Description | Example |
-|------|-------------|---------|
-| `Integer` | Integer numbers | `Column(Integer)` |
-| `String(length)` | Short text | `Column(String(100))` |
-| `Text` | Long text | `Column(Text)` |
-| `Boolean` | True/False values | `Column(Boolean)` |
-| `DateTime` | Date and time | `Column(DateTime, default=datetime.utcnow)` |
-| `Date` | Date only | `Column(Date)` |
-| `Float` | Decimal numbers | `Column(Float)` |
-| `JSON` | JSON data | `Column(JSON)` |
-| `Enum` | Multiple choices | `Column(Enum('admin', 'user'))` |
-
-### Column Options
+Relationships use standard SQLAlchemy:
 
 ```python
-class Product(ModelBase):
-    __tablename__ = 'products'
-    
-    # Primary key
-    id = Column(Integer, primary_key=True)
-    
-    # Unique constraint
-    sku = Column(String(50), unique=True, nullable=False)
-    
-    # With default value
-    active = Column(Boolean, default=True)
-    
-    # Not null
-    name = Column(String(100), nullable=False)
-    
-    # Indexed for faster queries
-    category = Column(String(50), index=True)
-```
+from jsweb.database import ForeignKey, relationship
 
-## Return Types
-
-ModelBase provides CRUD (Create, Read, Update, Delete) operations with the following return types:
-
-### ModelBase Methods Return Types
-
-| Method | Return Type | Description |
-|--------|------------|-------------|
-| `Model.create(**kwargs)` | `Model` | Creates and saves instance |
-| `instance.save()` | `None` | Saves changes to database |
-| `instance.update(**kwargs)` | `None` | Updates fields and saves |
-| `instance.delete()` | `None` | Deletes instance from database |
-| `Model.query.get(id)` | `Optional[Model]` | Get by primary key or None |
-| `Model.query.first()` | `Optional[Model]` | Get first result or None |
-| `Model.query.all()` | `List[Model]` | Get all results as list |
-| `Model.query.filter_by()` | `Query` | Query builder |
-
-### Example with Type Hints
-
-```python
-from typing import Optional, List
-from jsweb.database import ModelBase
-
-class User(ModelBase):
-    __tablename__ = 'users'
-    id = Column(Integer, primary_key=True)
-    username = Column(String(80), unique=True)
-    email = Column(String(120))
-
-# Create - returns User instance
-user: User = User.create(username="alice", email="alice@example.com")
-
-# Read - returns Optional[User]
-user: Optional[User] = User.query.get(1)
-user: Optional[User] = User.query.filter_by(username="bob").first()
-users: List[User] = User.query.all()
-
-# Update - returns None
-user.email = "newemail@example.com"
-user.save()  # -> None
-
-# Update with update() - returns None
-user.update(email="another@example.com")  # -> None
-
-# Delete - returns None
-user.delete()  # -> None
-```
-
-## Querying the Database
-
-### Get All Records
-
-```python
-from typing import List
-from .models import User
-from jsweb.response import render, HTMLResponse
-
-@app.route("/users")
-async def user_list(req) -> HTMLResponse:
-    users: List[User] = User.query.all()
-    return render(req, "users.html", {"users": users})
-```
-
-### Get a Single Record by ID
-
-```python
-from typing import Optional
-from jsweb.response import render, json, HTMLResponse, JSONResponse
-
-@app.route("/user/<int:user_id>")
-async def user_detail(req, user_id: int) -> HTMLResponse:
-    user: Optional[User] = User.query.get(user_id)
-    if user is None:
-        return render(req, "404.html", {}), 404
-    return render(req, "user.html", {"user": user})
-
-# JSON API version
-@app.route("/api/user/<int:user_id>")
-async def api_user_detail(req, user_id: int) -> JSONResponse:
-    user: Optional[User] = User.query.get(user_id)
-    if user is None:
-        return json({"error": "User not found"}, status_code=404)
-    return json(user.to_dict())
-```
-
-### Filter Records
-
-```python
-from typing import List, Optional
-from sqlalchemy import or_
-
-# Get user by username - returns Optional[User]
-user: Optional[User] = User.query.filter_by(username="alice").first()
-
-# Get all admin users - returns List[User]
-admins: List[User] = User.query.filter_by(role="admin").all()
-
-# Using filter() for more complex conditions - returns List[User]
-users: List[User] = User.query.filter(
-    or_(User.username == "alice", User.email == "alice@example.com")
-).all()
-```
-
-!!! tip "first() vs all()"
-    - `first()` returns `Optional[Model]` (first result or `None`)
-    - `all()` returns `List[Model]` (all results)
-    - `get(id)` returns `Optional[Model]` (by primary key or `None`)
-
-### Creating Records
-
-```python
-# Method 1: Using create() - returns Model instance
-new_user: User = User.create(username="john", email="john@example.com")
-
-# Method 2: Creating and saving manually - returns None
-user = User(username="jane", email="jane@example.com")
-user.save()  # -> None
-```
-
-### Updating Records
-
-```python
-# Method 1: Manual update - returns None
-user: Optional[User] = User.query.get(1)
-if user:
-    user.email = "newemail@example.com"
-    user.save()  # -> None
-
-# Method 2: Using update() - returns None
-user.update(email="another@example.com")  # -> None
-```
-
-### Deleting Records
-
-```python
-# Method 1: Delete instance - returns None
-user: Optional[User] = User.query.get(1)
-if user:
-    user.delete()  # -> None
-
-# Method 2: Query and delete
-User.query.filter_by(username="inactive").delete()
-```
-
-## Database Migrations
-
-JsWeb uses [Alembic](https://alembic.sqlalchemy.org/) to handle database migrations. Alembic allows you to track changes to your database schema and apply them in a systematic way.
-
-### Generating a Migration
-
-After modifying your models, generate a new migration:
-
-```bash
-jsweb db prepare -m "Create user table"
-```
-
-This creates a migration file in `alembic/versions/` that captures your schema changes.
-
-### Applying Migrations
-
-Apply pending migrations to your database:
-
-```bash
-jsweb db upgrade
-```
-
-### Reverting Migrations
-
-Undo the last migration:
-
-```bash
-jsweb db downgrade
-```
-
-!!! warning "Production Migrations"
-    Always test migrations in a development environment before running them in production.
-
-## Relationships
-
-Create relationships between models for more complex data structures.
-
-### One-to-Many Relationship
-
-```python
-from sqlalchemy import ForeignKey
-from sqlalchemy.orm import relationship
 
 class Author(ModelBase):
-    __tablename__ = 'authors'
-    
+    __tablename__ = "authors"
     id = Column(Integer, primary_key=True)
-    name = Column(String(100), nullable=False)
-    
-    # Relationship: one author has many books
+    name = Column(String(100))
     books = relationship("Book", back_populates="author")
 
+
 class Book(ModelBase):
-    __tablename__ = 'books'
-    
+    __tablename__ = "books"
     id = Column(Integer, primary_key=True)
-    title = Column(String(200), nullable=False)
-    author_id = Column(Integer, ForeignKey('authors.id'), nullable=False)
-    
-    # Relationship: many books belong to one author
+    title = Column(String(200))
+    author_id = Column(Integer, ForeignKey("authors.id"))
     author = relationship("Author", back_populates="books")
 ```
 
-### Accessing Related Data
+## Sync database (classic full-stack)
 
-```python
-# Get author and their books
-author = Author.query.get(1)
-print(author.books)  # List of all books by this author
+In a scaffolded project, set `DATABASE_URL` in `config.py` and JsWeb initializes the
+right engine for you (async driver in the URL → async engine, otherwise sync):
 
-# Get book and its author
-book = Book.query.get(1)
-print(book.author.name)  # Name of the book's author
+```python title="config.py"
+DATABASE_URL = "sqlite:///app.db"
 ```
 
-## Advanced Queries
-
-### Counting Records
+Then models get a Flask-SQLAlchemy-style query interface:
 
 ```python
-total_users = User.query.count()
-admin_count = User.query.filter_by(role="admin").count()
+user = User.query.get(1)                                  # Optional[User]
+users = User.query.all()                                  # list[User]
+ada = User.query.filter_by(username="ada").first()
+admins = User.query.filter(User.active == True).all()     # noqa: E712
+
+new_user = User.create(username="john", email="john@example.com")
+new_user.update(email="john@new.example.com")
+new_user.delete()
 ```
 
-### Ordering Results
+| Method | Returns |
+|---|---|
+| `Model.create(**kwargs)` | the created instance |
+| `instance.save()` / `.update(**kwargs)` / `.delete()` | `None` |
+| `Model.query.get(id)` / `.first()` | instance or `None` |
+| `Model.query.all()` | `list[Model]` |
+| `Model.query.filter_by(...)` / `.filter(...)` | query builder (`.order_by()`, `.limit()`, `.offset()`, `.count()`) |
 
-```python
-# Order by name (ascending)
-users = User.query.order_by(User.username).all()
+!!! warning "Sync queries block the event loop"
+    In `async def` handlers, prefer the async API. Sync model calls are fine in sync
+    (`def`) handlers, which JsWeb runs in a threadpool.
 
-# Order by created_at (descending)
-from sqlalchemy import desc
-users = User.query.order_by(desc(User.created_at)).all()
+## Migrations
+
+With `jsweb[db]` installed, manage schema changes with the CLI (Alembic under the hood):
+
+```bash
+jsweb db prepare -m "add users table"   # autogenerate a migration from your models
+jsweb db upgrade                        # apply migrations
+jsweb db downgrade                      # revert the last migration
 ```
 
-### Pagination
+Always review autogenerated migrations before applying them — especially column
+renames and type changes, which autogeneration can misread as drop + add.
 
-```python
-page = 1
-per_page = 10
-users = User.query.paginate(page=page, per_page=per_page)
-```
+## Supported databases
 
-### Limiting Results
+| Database | Sync URL | Async URL |
+|---|---|---|
+| SQLite | `sqlite:///app.db` | `sqlite+aiosqlite:///app.db` |
+| PostgreSQL | `postgresql://user:pass@host/db` | `postgresql+asyncpg://user:pass@host/db` |
+| MySQL / MariaDB | `mysql://user:pass@host/db` | `mysql+aiomysql://user:pass@host/db` |
 
-```python
-# Get first 5 users
-users = User.query.limit(5).all()
+## Best practices
 
-# Skip 10, then get 5
-users = User.query.offset(10).limit(5).all()
-```
-
-## Best Practices
-
-!!! tip "Always Use Transactions"
-    Use transactions for operations that modify multiple records:
-    
-    ```python
-    try:
-        user = User.create(username="alice", email="alice@example.com")
-        db.session.commit()
-    except Exception as e:
-        db.session.rollback()
-        raise
-    ```
-
-!!! warning "N+1 Query Problem"
-    Avoid fetching related data in loops. Use eager loading:
-    
-    ```python
-    # Bad: N queries
-    books = Book.query.all()
-    for book in books:
-        print(book.author.name)  # Separate query for each book
-    
-    # Good: 2 queries
-    from sqlalchemy.orm import joinedload
-    books = Book.query.options(joinedload(Book.author)).all()
-    ```
-
-!!! info "Indexes for Performance"
-    Add indexes to frequently queried columns:
-    
-    ```python
-    class User(ModelBase):
-        __tablename__ = 'users'
-        email = Column(String(120), unique=True, index=True)
-        username = Column(String(80), index=True)
-    ```
-
-!!! note "Migration Naming"
-    Use descriptive migration messages:
-    
-    ```bash
-    jsweb db prepare -m "Add email verification status to users"
-    jsweb db prepare -m "Create products and categories tables"
-    ```
-
+- One session per request; let `get_async_session()` commit/roll back for you.
+- `commit=False` for read-only handlers.
+- Never build SQL by string interpolation — use SQLAlchemy expressions/parameters.
+- Return Pydantic `response_model`s from handlers, not ORM objects, so your API shape
+  is explicit and internal columns don't leak ([Validation](validation.md)).
+- In production, size the pool for your worker count: total connections ≈
+  workers × (`pool_size` + `max_overflow`) must stay under your database's limit.

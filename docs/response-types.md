@@ -423,3 +423,10 @@ return JSONResponse({"data": user}, status_code=200)
 # ✗ Less explicit
 return JSONResponse({"error": "Not found"})  # Defaults to 200
 ```
+
+## Streaming, File & Event Responses
+
+For large or incremental responses, JsWeb also provides `StreamingResponse`,
+`FileResponse` and `EventSourceResponse` (Server-Sent Events), plus
+`BackgroundTasks` for work that runs after the response is sent. See
+[Background Tasks & Streaming](background-tasks.md) for examples.

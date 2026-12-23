@@ -14,7 +14,9 @@ class NotFound(Exception):
 class MethodNotAllowed(Exception):
     """Raised when a request method is not allowed for a matched route."""
 
-    pass
+    def __init__(self, message="", allowed_methods=None):
+        super().__init__(message)
+        self.allowed_methods = list(allowed_methods or [])
 
 
 def _int_converter(value: str) -> int | None:
@@ -113,6 +115,16 @@ def _path_converter(value: str) -> str | None:
     return value
 
 
+def _normalize_path(path: str) -> str:
+    """Accept FastAPI ``{uid}`` / ``{uid:int}`` and bare ``<uid>`` syntax,
+    normalising everything to JsWeb ``<type:name>`` converters."""
+    path = re.sub(
+        r"\{(\w+)(?::(\w+))?\}", lambda m: f"<{m.group(2) or 'str'}:{m.group(1)}>", path
+    )
+    path = re.sub(r"<(\w+)>", r"<str:\1>", path)
+    return path
+
+
 class Route:
     """
     Represents a single route, mapping a URL path to a handler function.
@@ -137,6 +149,16 @@ class Route:
         "is_static",
         "regex",
         "param_names",
+        "plan",
+        "status_code",
+        "response_model",
+        "tags",
+        "summary",
+        "description",
+        "dependencies",
+        "csrf_exempt",
+        "include_in_schema",
+        "deprecated",
     )
 
     TYPE_CONVERTERS = {
@@ -150,18 +172,47 @@ class Route:
         "path": (_path_converter, r".+?"),
     }
 
-    def __init__(self, path: str, handler: Callable, methods: list[str], endpoint: str):
-        self.path = path
+    def __init__(
+        self,
+        path: str,
+        handler: Callable,
+        methods: list[str],
+        endpoint: str,
+        *,
+        status_code: int = 200,
+        response_model=None,
+        tags=None,
+        summary=None,
+        description=None,
+        dependencies=None,
+        csrf_exempt: bool = False,
+        include_in_schema: bool = True,
+        deprecated: bool = False,
+    ):
+        self.path = _normalize_path(path)
         self.handler = handler
-        self.methods = methods
+        self.methods = [m.upper() for m in methods]
         self.endpoint = endpoint
+        self.status_code = status_code
+        self.response_model = response_model
+        self.tags = list(tags or [])
+        self.summary = summary
+        self.description = description
+        self.dependencies = list(dependencies or [])
+        self.csrf_exempt = csrf_exempt
+        self.include_in_schema = include_in_schema
+        self.deprecated = deprecated
         self.converters = {}
-        self.is_static = "<" not in path
+        self.is_static = "<" not in self.path
         if not self.is_static:
             self.regex, self.param_names = self._compile_path()
         else:
             self.regex = None
             self.param_names = []
+        # Compile the handler plan NOW (registration), never per request.
+        from .plan import compile_plan
+
+        self.plan = compile_plan(handler, self.param_names)
 
     def _compile_path(self):
         """
@@ -229,9 +280,24 @@ class Router:
     """
 
     def __init__(self):
-        self.static_routes: dict[str, Route] = {}
+        self.static_routes: dict[str, list[Route]] = {}
         self.dynamic_routes: list[Route] = []
         self.endpoints: dict[str, Route] = {}
+        # Dynamic routes indexed by their first static path segment, so
+        # resolve() only scans routes that can match. Routes whose first
+        # segment is dynamic go in the wildcard bucket. Each entry keeps
+        # its registration order so overlapping routes match in exactly
+        # the same order as the old linear scan.
+        self._dynamic_by_segment: dict[str, list[tuple[int, Route]]] = {}
+        self._dynamic_wildcard: list[tuple[int, Route]] = []
+        self._route_counter = 0
+
+    @staticmethod
+    def _first_segment(path: str) -> str:
+        parts = path.split("/", 2)
+        if path.startswith("/"):
+            return parts[1] if len(parts) > 1 else ""
+        return parts[0]
 
     def add_route(
         self,
@@ -239,6 +305,7 @@ class Router:
         handler: Callable,
         methods: list[str] | None = None,
         endpoint: str | None = None,
+        **options,
     ):
         """
         Adds a new route to the router.
@@ -261,12 +328,20 @@ class Router:
         if endpoint in self.endpoints:
             raise ValueError(f'Endpoint "{endpoint}" is already registered.')
 
-        route = Route(path, handler, methods, endpoint)
+        route = Route(path, handler, methods, endpoint, **options)
 
         if route.is_static:
-            self.static_routes[path] = route
+            # Same path may be registered for several methods.
+            self.static_routes.setdefault(route.path, []).append(route)
         else:
             self.dynamic_routes.append(route)
+            entry = (self._route_counter, route)
+            segment = self._first_segment(route.path)
+            if "<" in segment:
+                self._dynamic_wildcard.append(entry)
+            else:
+                self._dynamic_by_segment.setdefault(segment, []).append(entry)
+        self._route_counter += 1
 
         self.endpoints[endpoint] = route
 
@@ -275,6 +350,7 @@ class Router:
         path: str,
         methods: list[str] | None = None,
         endpoint: str | None = None,
+        **options,
     ):
         """
         A decorator to register a view function for a given URL path.
@@ -294,7 +370,7 @@ class Router:
         """
 
         def decorator(handler):
-            self.add_route(path, handler, methods, endpoint)
+            self.add_route(path, handler, methods, endpoint, **options)
             return handler
 
         return decorator
@@ -317,18 +393,47 @@ class Router:
             NotFound: If no route matches the path.
             MethodNotAllowed: If a route matches but not for the given method.
         """
-        if path in self.static_routes:
-            route = self.static_routes[path]
-            if method in route.methods:
-                return route.handler, {}
-            raise MethodNotAllowed(f"Method {method} not allowed for path {path}.")
+        route, params = self.resolve_route(path, method)
+        return route.handler, params
 
-        for route in self.dynamic_routes:
-            if method not in route.methods:
-                continue
+    def resolve_route(self, path: str, method: str):
+        """Like resolve() but returns the Route object (plan + options)."""
+        routes = self.static_routes.get(path)
+        if routes is not None:
+            for route in routes:
+                if method in route.methods:
+                    return route, {}
+            allowed = [m for route in routes for m in route.methods]
+            raise MethodNotAllowed(
+                f"Method {method} not allowed for path {path}.",
+                allowed_methods=sorted(set(allowed)),
+            )
+
+        # Candidates: routes bucketed under this path's first segment plus
+        # wildcard-first-segment routes, merged in registration order.
+        allowed: list[str] = []
+        bucket = self._dynamic_by_segment.get(self._first_segment(path), ())
+        wildcard = self._dynamic_wildcard
+        i = j = 0
+        while i < len(bucket) or j < len(wildcard):
+            if j >= len(wildcard) or (
+                i < len(bucket) and bucket[i][0] < wildcard[j][0]
+            ):
+                route = bucket[i][1]
+                i += 1
+            else:
+                route = wildcard[j][1]
+                j += 1
             params = route.match(path)
             if params is not None:
-                return route.handler, params
+                if method in route.methods:
+                    return route, params
+                allowed.extend(route.methods)
+        if allowed:
+            raise MethodNotAllowed(
+                f"Method {method} not allowed for path {path}.",
+                allowed_methods=sorted(set(allowed)),
+            )
         raise NotFound(f"No route found for {path}")
 
     def url_for(self, endpoint: str, **params) -> str:

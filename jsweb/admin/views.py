@@ -2,16 +2,33 @@ import logging
 import os
 
 from jinja2 import Environment, FileSystemLoader
-from sqlalchemy.inspection import inspect
 
 from jsweb import __VERSION__
 from jsweb.auth import admin_required, login_user
 from jsweb.blueprints import Blueprint
-from jsweb.database import db_session
 from jsweb.forms import Form, StringField
 from jsweb.response import HTMLResponse, redirect, url_for
 
 logger = logging.getLogger(__name__)
+
+
+# The admin interface is database-backed, but importing it must not require
+# SQLAlchemy (the optional jsweb[db] extra); resolve it lazily on use.
+def _inspect():
+    try:
+        from sqlalchemy.inspection import inspect
+    except ImportError as exc:
+        raise ImportError(
+            "JsWeb admin requires SQLAlchemy, which is not installed. "
+            'Install the database extra: pip install "jsweb[db]"'
+        ) from exc
+    return inspect
+
+
+def _db_session():
+    from jsweb.database import db_session
+
+    return db_session
 
 
 class Admin:
@@ -95,7 +112,7 @@ class Admin:
 
     def _create_form_for_model(self, model, instance=None):
         form_fields = {}
-        for column in inspect(model).c:
+        for column in _inspect()(model).c:
             if not column.primary_key:
                 default_value = getattr(instance, column.name) if instance else ""
                 form_fields[column.name] = StringField(
@@ -107,11 +124,11 @@ class Admin:
     def register(self, model):
         model_name = model.__name__
         self.models[model_name] = model
-        pk_name = inspect(model).primary_key[0].name
+        pk_name = _inspect()(model).primary_key[0].name
 
         @admin_required
         async def list_view(request):
-            records = db_session.query(model).all()
+            records = _db_session().query(model).all()
             columns = [c.name for c in model.__table__.columns]
             records_data = [
                 {c.name: getattr(r, c.name) for c in model.__table__.columns}
@@ -143,7 +160,7 @@ class Admin:
                 new_record.save()
                 return redirect(url_for(request, f"admin.{model_name.lower()}_list"))
 
-            records = db_session.query(model).all()
+            records = _db_session().query(model).all()
             columns = [c.name for c in model.__table__.columns]
             records_data = [
                 {c.name: getattr(r, c.name) for c in model.__table__.columns}
@@ -161,7 +178,7 @@ class Admin:
         @admin_required
         async def edit_view(request, **kwargs):
             record_id = kwargs.get(pk_name)
-            record = db_session.query(model).get(record_id)
+            record = _db_session().query(model).get(record_id)
 
             ModelForm = self._create_form_for_model(model, instance=record)
 
@@ -190,7 +207,7 @@ class Admin:
         async def delete_view(request, **kwargs):
             if request.method == "POST":
                 record_id = kwargs.get(pk_name)
-                record = db_session.query(model).get(record_id)
+                record = _db_session().query(model).get(record_id)
                 if record:
                     record.delete()
             return redirect(url_for(request, f"admin.{model_name.lower()}_list"))
