@@ -37,6 +37,18 @@ async def signup(user: UserIn, tasks: BackgroundTasks):
     scheduled work use a real queue (Celery, RQ, arq…) and enqueue from the handler.
     Background tasks are for "send the email / write the audit log / warm the cache".
 
+### What does a 202 confirm?
+
+[`TestClient`](testing.md) waits for the ASGI call to finish, including callbacks.
+An HTTP client can see the response sooner. To test the order, record when
+`send` returns for the final `http.response.body` and when the callback runs.
+
+If a report must survive a restart, save the request under a known ID before
+returning 202. A callback can send a notification. If the reply goes missing,
+the same owner can GET that ID without submitting again.
+[Try a failed notification and recover the report locally](https://github.com/primitivesystemsdev/examples/blob/3099797ef0b8309efd99f8fab74cdfc56b6eab15/python/jsweb_receipt/README.md)
+with JsWeb and SQLite.
+
 ## Streaming responses
 
 `StreamingResponse` sends an (async) iterator chunk by chunk — for large exports,

@@ -48,8 +48,16 @@ def test_background_tasks_injection_runs_after_response():
         background_tasks.add_task(done.append, 1)
         return {"ok": True}
 
-    assert TestClient(app).post("/bg").json() == {"ok": True}
-    assert done == [1]
+    async def observe(scope, receive, send):
+        async def record(message):
+            await send(message)
+            if message["type"] == "http.response.body" and not message.get("more_body"):
+                done.append("sent")
+
+        await app(scope, receive, record)
+
+    assert TestClient(observe).post("/bg").json() == {"ok": True}
+    assert done == ["sent", 1]
 
 
 def test_oauth2_jwt_route_and_openapi_scheme():
